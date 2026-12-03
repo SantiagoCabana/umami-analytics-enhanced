@@ -13,8 +13,10 @@ const state = vi.hoisted(() => ({
 vi.mock('@/components/hooks', async () => ({
   useMessages: (await import('@/components/hooks/useMessages')).useMessages,
   useLoginQuery: () => ({ user: { id: 'user-1', role: state.role } }),
-  useNavigation: () => ({ teamId: state.teamId }),
+  useNavigation: () => ({ teamId: state.teamId, query: {} }),
   useTeamQuery: () => ({ data: state.team, isError: state.isError }),
+  useSubscription: () => ({ hasFeature: () => true, isLoading: false }),
+  useLinksQuery: () => ({ data: { count: 1 } }),
 }));
 vi.mock('./LinkVariablesButton', () => ({ LinkVariablesButton: () => null }));
 vi.mock('./LinkAddButton', () => ({ LinkAddButton: () => <button>Add link</button> }));

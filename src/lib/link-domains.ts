@@ -1,4 +1,5 @@
 import { DOMAIN_REGEX } from './constants';
+import { isValidLinkUrl as isSafeDestinationUrl } from './url';
 
 export const LINK_SLUG_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9_-]{7,99}$/;
 
@@ -38,11 +39,14 @@ export function getBaseDomain(value = process.env.BASE_DOMAIN) {
   return normalizeLinkDomain(value);
 }
 
-export function isValidLinkUrl(value: string) {
+export function isValidLinkUrl(value: string, cloudMode = false) {
   try {
     const url = new URL(value);
 
-    return url.protocol === 'http:' || url.protocol === 'https:';
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      isSafeDestinationUrl(value, cloudMode)
+    );
   } catch {
     return false;
   }

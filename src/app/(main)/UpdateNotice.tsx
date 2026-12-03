@@ -49,6 +49,7 @@ export function UpdateNotice({ user, config }) {
 
   return createPortal(
     <Column
+      justifyContent="center"
       alignItems="center"
       position="fixed"
       top="10px"
@@ -56,7 +57,7 @@ export function UpdateNotice({ user, config }) {
       style={{ left: 0, zIndex: 'var(--zen-layer-toast, 10001)', pointerEvents: 'none' }}
     >
       <Row style={{ width: 'min(600px, calc(100% - 32px))', pointerEvents: 'auto' }}>
-        <Alert style={{ width: '100%' }}>
+        <Alert className="shadow-lg px-5 py-4" style={{ width: '100%' }}>
           <AlertTitle>{t(messages.newVersionAvailable, { version: `v${latest}` })}</AlertTitle>
           <Row gap="3" paddingTop="2">
             <Button variant="primary" onPress={handleViewClick}>

@@ -4,16 +4,32 @@ import { LinksDataTable } from '@/app/(main)/links/LinksDataTable';
 import { PageBody } from '@/components/common/PageBody';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
-import { useLoginQuery, useMessages, useNavigation, useTeamQuery } from '@/components/hooks';
+import {
+  useLinksQuery,
+  useLoginQuery,
+  useMessages,
+  useNavigation,
+  useSubscription,
+  useTeamQuery,
+} from '@/components/hooks';
 import { ROLES } from '@/lib/constants';
 import { LinkAddButton } from './LinkAddButton';
+import { LinksUpgradePlaceholder } from './LinksUpgradePlaceholder';
 import { LinkVariablesButton } from './LinkVariablesButton';
 
 export function LinksPage() {
   const { user } = useLoginQuery();
   const { t, labels } = useMessages();
-  const { teamId } = useNavigation();
+  const { teamId, query } = useNavigation();
   const { data: team, isError } = useTeamQuery(teamId);
+  const { hasFeature, isLoading } = useSubscription(teamId);
+  // Same query as LinksDataTable, so this shares its request rather than adding one.
+  const { data: links } = useLinksQuery({ teamId });
+
+  const upgradeRequired = !isLoading && !hasFeature('links');
+  // Plans without links keep the ones they already have; only an empty list becomes the
+  // upgrade prompt. A search with no matches still shows the table.
+  const showUpgrade = upgradeRequired && !query.search && links?.count === 0;
 
   const showActions =
     user.role !== ROLES.viewOnly &&
@@ -32,11 +48,13 @@ export function LinksPage() {
         <PageHeader title={t(labels.links)}>
           <Row alignItems="center" gap="3">
             <LinkVariablesButton />
-            {showActions && <LinkAddButton teamId={teamId} />}
+            {showActions && !isLoading && !showUpgrade && (
+              <LinkAddButton teamId={teamId} upgradeRequired={upgradeRequired} />
+            )}
           </Row>
         </PageHeader>
         <Panel>
-          <LinksDataTable showActions={showActions} />
+          {showUpgrade ? <LinksUpgradePlaceholder /> : <LinksDataTable showActions={showActions} />}
         </Panel>
       </Column>
     </PageBody>

@@ -85,7 +85,10 @@ export function LinkEditForm({
   };
 
   const checkUrl = (url: string, formValues: any) => {
-    if (!isValidLinkDestinationUrl(url.trim()) || url.trim() === `${hostUrl}/${formValues.slug}`) {
+    if (
+      !isValidLinkDestinationUrl(url.trim(), cloudMode) ||
+      url.trim() === `${hostUrl}/${formValues.slug}`
+    ) {
       return t(labels.invalidUrl);
     }
     return true;

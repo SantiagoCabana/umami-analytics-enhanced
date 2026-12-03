@@ -21,7 +21,7 @@ export function getLinkVariableNames(url: string) {
   );
 }
 
-export function isValidLinkDestinationUrl(value: string) {
+export function isValidLinkDestinationUrl(value: string, cloudMode = false) {
   const initialVariable = value.match(INITIAL_VARIABLE_REGEX);
 
   if (initialVariable) {
@@ -30,7 +30,7 @@ export function isValidLinkDestinationUrl(value: string) {
     return true;
   }
 
-  if (!isValidLinkUrl(value)) {
+  if (!isValidLinkUrl(value, cloudMode)) {
     return false;
   }
 

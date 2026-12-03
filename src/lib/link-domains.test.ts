@@ -48,4 +48,11 @@ describe('link domains', () => {
       'link:link.practis.pe:abcdefgh',
     ]);
   });
+
+  test('blocks URL credentials and cloud IP destinations without blocking local hosts', () => {
+    expect(isValidLinkUrl('https://user@example.com/path')).toBe(false);
+    expect(isValidLinkUrl('http://127.0.0.1/path', true)).toBe(false);
+    expect(isValidLinkUrl('http://127.0.0.1/path', false)).toBe(true);
+    expect(isValidLinkUrl('https://example.com/path', true)).toBe(true);
+  });
 });

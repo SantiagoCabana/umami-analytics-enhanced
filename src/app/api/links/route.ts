@@ -3,9 +3,11 @@ import { uuid } from '@/lib/crypto';
 import { isEntityIdInUse } from '@/lib/entity';
 import { isValidLinkSlug, normalizeAssignedLinkDomains } from '@/lib/link-domains';
 import { isValidLinkDestinationUrl } from '@/lib/link-variables';
+import { fetchAccount, fetchTeam } from '@/lib/load';
 import { getQueryFilters, parseRequest } from '@/lib/request';
-import { badRequest, json, serverError, unauthorized } from '@/lib/response';
+import { badRequest, forbidden, json, serverError, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
+import { canCreateCloudLinks } from '@/lib/subscription';
 import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
 import { createLink, getShortDomainIds, getUserLinks } from '@/queries/prisma';
 
@@ -32,7 +34,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const schema = z.object({
     name: z.string().max(100),
-    url: z.string().trim().max(2000).refine(isValidLinkDestinationUrl, { message: 'Invalid URL.' }),
+    url: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine(url => isValidLinkDestinationUrl(url, !!process.env.CLOUD_MODE), {
+        message: 'Invalid URL.',
+      }),
     slug: z.string().refine(isValidLinkSlug),
     isDefaultDomainEnabled: z.boolean().optional(),
     domains: z.array(z.string()).max(20).optional(),
@@ -60,6 +68,16 @@ export async function POST(request: Request) {
 
   if (!canCreate) {
     return unauthorized();
+  }
+
+  // Only creating needs a paid plan; existing links keep redirecting and stay editable. Checked
+  // after access, so a caller outside a team cannot learn the team's plan.
+  if (process.env.CLOUD_MODE) {
+    const account = teamId ? await fetchTeam(teamId) : await fetchAccount(auth.user.id);
+
+    if (!canCreateCloudLinks(account)) {
+      return forbidden({ message: 'Pro subscription required.' });
+    }
   }
 
   // Ids share one namespace with every entity and user; see isEntityIdInUse.

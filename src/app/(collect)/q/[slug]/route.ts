@@ -70,7 +70,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   );
 
   // Validate the resolved destination before recording a click or redirecting.
-  if (!isValidLinkUrl(destination)) {
+  if (!isValidLinkUrl(destination, !!process.env.CLOUD_MODE)) {
     return notFound();
   }
 

@@ -31,7 +31,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ lin
       .string()
       .trim()
       .max(2000)
-      .refine(isValidLinkDestinationUrl, { message: 'Invalid URL.' })
+      .refine(url => isValidLinkDestinationUrl(url, !!process.env.CLOUD_MODE), {
+        message: 'Invalid URL.',
+      })
       .optional(),
     slug: z.string().refine(isValidLinkSlug).optional(),
     isDefaultDomainEnabled: z.boolean().optional(),

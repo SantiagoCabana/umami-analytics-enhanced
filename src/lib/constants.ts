@@ -289,7 +289,7 @@ export const FIELD_LENGTH = {
   distinctId: 50,
   url: 500,
   pageTitle: 500,
-  eventName: 50,
+  eventName: 255,
   tag: 50,
   hostname: 100,
   fieldValue: 255,

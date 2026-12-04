@@ -55,3 +55,18 @@ test('writes one ClickHouse revenue row from the complete event payload', async 
   ]);
   expect(getUTCStringMock).toHaveBeenCalledWith(createdAt);
 });
+
+test('preserves revenue event names up to 255 characters', async () => {
+  await clickhouseQuery({
+    websiteId: 'website-1',
+    sessionId: 'session-1',
+    eventId: 'event-1',
+    eventName: 'a'.repeat(256),
+    currency: 'USD',
+    revenue: 1,
+    createdAt: new Date(),
+  });
+  expect(insertMock).toHaveBeenCalledWith('website_revenue', [
+    expect.objectContaining({ event_name: 'a'.repeat(255) }),
+  ]);
+});

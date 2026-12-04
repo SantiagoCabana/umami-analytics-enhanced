@@ -154,7 +154,7 @@ model WebsiteEvent {
   lifatid        String?   @map("li_fat_id") @db.VarChar(255)
   twclid         String?   @db.VarChar(255)
   eventType      Int       @default(1) @map("event_type") @db.Integer
-  eventName      String?   @map("event_name") @db.VarChar(50)
+  eventName      String?   @map("event_name") @db.VarChar(255)
   tag            String?   @db.VarChar(50)
   hostname       String?   @db.VarChar(100)
   lcp            Decimal?  @db.Decimal(10, 1)
@@ -322,7 +322,7 @@ model Revenue {
   websiteId String    @map("website_id") @db.Uuid
   sessionId String    @map("session_id") @db.Uuid
   eventId   String    @map("event_id") @db.Uuid
-  eventName String    @map("event_name") @db.VarChar(50)
+  eventName String    @map("event_name") @db.VarChar(255)
   currency  String    @db.VarChar(10)
   revenue   Decimal?  @db.Decimal(19, 4)
   createdAt DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)

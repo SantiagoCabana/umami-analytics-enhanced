@@ -62,6 +62,21 @@ const event = (eventData: Record<string, unknown>) =>
     eventData,
   });
 
+test.each([50, 51, 255, 256])('preserves event names up to 255 characters (%i)', async length => {
+  const name = 'a'.repeat(length);
+  await saveEvent({
+    websiteId: 'website-1',
+    sessionId: 'session-1',
+    visitId: 'visit-1',
+    eventType: 2,
+    eventName: name,
+    urlPath: '/',
+  });
+  expect(insertMock).toHaveBeenCalledWith('website_event', [
+    expect.objectContaining({ event_name: name.slice(0, 255) }),
+  ]);
+});
+
 test('normalizes documented string revenue before writing it directly to ClickHouse', async () => {
   await event({ revenue: '19.99', currency: ' USD ' });
 

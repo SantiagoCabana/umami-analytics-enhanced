@@ -118,40 +118,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     /Android|iPhone|iPad|iPod/i.test(request.headers.get('user-agent') || '')
   ) {
     const url = new URL(destination);
-    const appUrl =
+    destination =
       link.type === 'whatsapp-group'
         ? `whatsapp://chat?code=${url.pathname.replaceAll('/', '')}`
         : `whatsapp://send${url.search}`;
-    const escape = (value: string) =>
-      value.replace(
-        /[&<>"']/g,
-        char =>
-          ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-          })[char]!,
-      );
-    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Abrir WhatsApp</title></head><body><main><p>Abriendo WhatsApp…</p><p><a id="app" href="${escape(appUrl)}">Abrir WhatsApp</a></p><p><a id="fallback" href="${escape(destination)}" rel="noreferrer">Continuar en WhatsApp</a></p></main><script>
-      const app = document.getElementById('app');
-      const fallback = document.getElementById('fallback');
-      const timer = setTimeout(() => { if (!document.hidden && document.hasFocus()) location.href = fallback.href; }, 1800);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); });
-      window.addEventListener('blur', () => clearTimeout(timer));
-      location.href = app.href;
-    </script></body></html>`;
-    return new Response(html, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-        'Referrer-Policy': 'no-referrer',
-        'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy':
-          "default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
-      },
-    });
   }
 
   const response = NextResponse.redirect(destination);

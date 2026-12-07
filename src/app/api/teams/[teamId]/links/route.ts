@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ team
     ...pagingParams,
     ...searchParams,
     ...sortingParams,
-    type: z.literal('whatsapp').optional(),
+    type: z.enum(['link', 'whatsapp']).optional(),
   });
   const { teamId } = await params;
   const { auth, query, error } = await parseRequest(request, schema);
@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ team
 
   const filters = await getQueryFilters(query);
 
-  const links = await getTeamLinks(teamId, filters, query.type === 'whatsapp');
+  const links = await getTeamLinks(teamId, filters, query.type);
 
   return json(links);
 }

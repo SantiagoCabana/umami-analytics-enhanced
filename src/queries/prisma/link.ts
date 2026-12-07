@@ -79,25 +79,41 @@ export async function getLinks(
   return pagedQuery('link', { ...criteria, where, include: linkInclude }, sortFilters);
 }
 
-export async function getUserLinks(userId: string, filters?: QueryFilters, whatsapp = false) {
+export async function getUserLinks(
+  userId: string,
+  filters?: QueryFilters,
+  type?: 'link' | 'whatsapp',
+) {
   return getLinks(
     {
       where: {
         userId,
         deletedAt: null,
-        ...(whatsapp ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } } : {}),
+        ...(type === 'whatsapp'
+          ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } }
+          : type === 'link'
+            ? { type: 'link' }
+            : {}),
       },
     },
     filters,
   );
 }
 
-export async function getTeamLinks(teamId: string, filters?: QueryFilters, whatsapp = false) {
+export async function getTeamLinks(
+  teamId: string,
+  filters?: QueryFilters,
+  type?: 'link' | 'whatsapp',
+) {
   return getLinks(
     {
       where: {
         teamId,
-        ...(whatsapp ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } } : {}),
+        ...(type === 'whatsapp'
+          ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } }
+          : type === 'link'
+            ? { type: 'link' }
+            : {}),
       },
     },
     filters,

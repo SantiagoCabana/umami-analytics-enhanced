@@ -10,7 +10,7 @@ export function LinksDataTable({
   whatsapp?: boolean;
 }) {
   const { teamId } = useNavigation();
-  const query = useLinksQuery({ teamId }, whatsapp ? { type: 'whatsapp' } : undefined);
+  const query = useLinksQuery({ teamId }, { type: whatsapp ? 'whatsapp' : 'link' });
 
   return (
     <DataGrid query={query} allowSearch={true} autoFocus={false} allowPaging={true}>

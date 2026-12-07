@@ -25,7 +25,7 @@ export function LinksPage({ whatsapp = false }: { whatsapp?: boolean }) {
   const { data: team, isError } = useTeamQuery(teamId);
   const { hasFeature, isLoading } = useSubscription(teamId);
   // Same query as LinksDataTable, so this shares its request rather than adding one.
-  const { data: links } = useLinksQuery({ teamId }, whatsapp ? { type: 'whatsapp' } : undefined);
+  const { data: links } = useLinksQuery({ teamId }, { type: whatsapp ? 'whatsapp' : 'link' });
 
   const upgradeRequired = !isLoading && !hasFeature('links');
   // Plans without links keep the ones they already have; only an empty list becomes the

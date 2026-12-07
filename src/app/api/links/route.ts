@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     ...pagingParams,
     ...searchParams,
     ...sortingParams,
-    type: z.literal('whatsapp').optional(),
+    type: z.enum(['link', 'whatsapp']).optional(),
   });
 
   const { auth, query, error } = await parseRequest(request, schema);
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 
   const filters = await getQueryFilters(query);
 
-  const links = await getUserLinks(auth.user.id, filters, query.type === 'whatsapp');
+  const links = await getUserLinks(auth.user.id, filters, query.type);
 
   return json(links);
 }

@@ -137,7 +137,7 @@ export function LinksTable({
           {({ id, name }: any) => {
             return (
               <Row gap="2">
-                <LinkEditButton linkId={id} />
+                <LinkEditButton linkId={id} whatsapp={whatsapp} />
                 <LinkDeleteButton linkId={id} websiteId={websiteId} name={name} />
               </Row>
             );

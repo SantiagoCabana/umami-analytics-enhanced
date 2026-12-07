@@ -1,18 +1,28 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { deleteLink, updateLink } from './link';
+import { deleteLink, getTeamLinks, getUserLinks, updateLink } from './link';
 
-const { findUniqueMock, updateMock, deleteMock, deleteDomainsMock, redisDelMock, redisState } =
-  vi.hoisted(() => ({
-    findUniqueMock: vi.fn(),
-    updateMock: vi.fn(),
-    deleteMock: vi.fn(),
-    deleteDomainsMock: vi.fn(),
-    redisDelMock: vi.fn(),
-    redisState: { enabled: true },
-  }));
+const {
+  findUniqueMock,
+  updateMock,
+  deleteMock,
+  deleteDomainsMock,
+  redisDelMock,
+  redisState,
+  pagedQueryMock,
+} = vi.hoisted(() => ({
+  findUniqueMock: vi.fn(),
+  updateMock: vi.fn(),
+  deleteMock: vi.fn(),
+  deleteDomainsMock: vi.fn(),
+  redisDelMock: vi.fn(),
+  redisState: { enabled: true },
+  pagedQueryMock: vi.fn(),
+}));
 
 vi.mock('@/lib/prisma', () => ({
   default: {
+    pagedQuery: pagedQueryMock,
+    getSearchParameters: () => ({}),
     transaction: (fn: (tx: unknown) => unknown) =>
       fn({
         link: { findUnique: findUniqueMock, update: updateMock, delete: deleteMock },
@@ -27,6 +37,28 @@ vi.mock('@/lib/prisma', () => ({
     },
   },
 }));
+
+test.each([getUserLinks, getTeamLinks])(
+  'filters link lists by requested type and preserves the unfiltered API',
+  async list => {
+    await list('owner', undefined, 'link');
+    expect(pagedQueryMock).toHaveBeenLastCalledWith(
+      'link',
+      expect.objectContaining({ where: expect.objectContaining({ type: 'link' }) }),
+      expect.anything(),
+    );
+    await list('owner', undefined, 'whatsapp');
+    expect(pagedQueryMock).toHaveBeenLastCalledWith(
+      'link',
+      expect.objectContaining({
+        where: expect.objectContaining({ type: { in: ['whatsapp-chat', 'whatsapp-group'] } }),
+      }),
+      expect.anything(),
+    );
+    await list('owner');
+    expect(pagedQueryMock.mock.lastCall?.[1].where).not.toHaveProperty('type');
+  },
+);
 
 vi.mock('@/lib/redis', () => ({
   default: {

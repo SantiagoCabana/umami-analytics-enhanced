@@ -1,0 +1,139 @@
+import { fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, expect, test, vi } from 'vitest';
+import { render, screen } from '@/test/render';
+import { LinkEditForm } from './LinkEditForm';
+
+const { mutateAsync } = vi.hoisted(() => ({ mutateAsync: vi.fn().mockResolvedValue({}) }));
+vi.mock('@/components/hooks', async () => ({
+  useMessages: (await import('@/components/hooks/useMessages')).useMessages,
+  useApi: () => ({
+    get: vi.fn(),
+    useQuery: () => ({ data: { linkDomains: ['uno.example', 'dos.example'] } }),
+  }),
+  useConfig: () => ({}),
+  useLinkQuery: () => ({}),
+  useLinkVariablesQuery: () => ({ data: [{ id: 'v1', name: 'telefono', value: '51987654321' }] }),
+}));
+vi.mock('@/components/hooks/queries/useUpdateQuery', () => ({
+  useUpdateQuery: () => ({ mutateAsync, touch: vi.fn(), toast: vi.fn() }),
+}));
+
+beforeAll(() => {
+  if (!Element.prototype.getAnimations) Element.prototype.getAnimations = () => [];
+});
+
+test('selects a saved variable as the entire phone number', async () => {
+  mutateAsync.mockClear();
+  render(<LinkEditForm whatsapp />);
+  await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Variable de número' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'telefono' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Chat' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ url: `https://api.whatsapp.com/send?phone=\${telefono}` }),
+      expect.anything(),
+    ),
+  );
+});
+
+test.each(['+51', '51'])('detects a typed prefix %s without displaying validation early', value => {
+  render(<LinkEditForm whatsapp />);
+  fireEvent.change(screen.getByLabelText('Nro. de WhatsApp'), { target: { value } });
+  expect(screen.getByRole('combobox', { name: 'Prefijo de país' })).toHaveTextContent('🇵🇪');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('creates a group link without exposing the destination in the form output', async () => {
+  render(<LinkEditForm whatsapp />);
+  await userEvent.click(screen.getByRole('combobox', { name: 'Tipo de enlace' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Grupo de WhatsApp' }));
+  expect(screen.queryByLabelText('Nro. de WhatsApp')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Mensaje Personalizado')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Grupo' } });
+  fireEvent.change(screen.getByLabelText('Invitación del grupo'), {
+    target: { value: 'https://chat.whatsapp.com/abc123' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'whatsapp-group',
+        url: 'https://chat.whatsapp.com/abc123',
+      }),
+      expect.anything(),
+    ),
+  );
+});
+
+test('creates a chat with optional variables safely encoded', async () => {
+  mutateAsync.mockClear();
+  render(<LinkEditForm whatsapp />);
+  const domainButton = screen.getByRole('button', { name: 'https://localhost' });
+  expect(domainButton).toHaveClass('min-w-0');
+  expect(domainButton.firstElementChild).toHaveStyle({ minWidth: '0', overflow: 'hidden' });
+  expect(screen.queryByLabelText('Invitación del grupo')).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue(/uno\.example\/q\//)).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue(/dos\.example\/q\//)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Chat' } });
+  fireEvent.change(screen.getByLabelText('Nro. de WhatsApp'), {
+    target: { value: '51987654321' },
+  });
+  fireEvent.change(screen.getByLabelText('Mensaje Personalizado'), {
+    target: { value: `Hola \${nombre} & amigos` },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'whatsapp-chat',
+        url: `https://api.whatsapp.com/send?phone=51987654321&text=Hola%20\${nombre}%20%26%20amigos`,
+      }),
+      expect.anything(),
+    ),
+  );
+});
+
+test('inserts and replaces the selected country prefix without losing the number', async () => {
+  render(<LinkEditForm whatsapp />);
+  await userEvent.click(screen.getByRole('combobox', { name: 'Prefijo de país' }));
+  await userEvent.click(await screen.findByRole('option', { name: /Perú \+51/ }));
+  expect(screen.getByRole('combobox', { name: 'Prefijo de país' })).toHaveTextContent('🇵🇪');
+  expect(screen.getByRole('combobox', { name: 'Prefijo de país' })).not.toHaveTextContent('+51');
+  expect(screen.queryByRole('option', { name: /Perú \+51/ })).not.toBeInTheDocument();
+  const phone = screen.getByLabelText('Nro. de WhatsApp');
+  expect(phone).toHaveValue('51');
+  fireEvent.change(phone, { target: { value: '51987654321' } });
+  await userEvent.click(screen.getByRole('combobox', { name: 'Prefijo de país' }));
+  await userEvent.click(await screen.findByRole('option', { name: /Colombia \+57/ }));
+  expect(phone).toHaveValue('57987654321');
+});
+
+test('does not duplicate the prefix when a complete number was entered first', async () => {
+  render(<LinkEditForm whatsapp />);
+  const phone = screen.getByLabelText('Nro. de WhatsApp');
+  fireEvent.change(phone, { target: { value: '51987654321' } });
+  await userEvent.click(screen.getByRole('combobox', { name: 'Prefijo de país' }));
+  await userEvent.click(await screen.findByRole('option', { name: /Perú \+51/ }));
+  expect(phone).toHaveValue('51987654321');
+});
+
+test.each(['+51987654321', '51987654321'])(
+  'detects the country and stores %s without a plus',
+  async value => {
+    mutateAsync.mockClear();
+    render(<LinkEditForm whatsapp />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Chat' } });
+    fireEvent.change(screen.getByLabelText('Nro. de WhatsApp'), { target: { value } });
+    expect(screen.getByRole('combobox', { name: 'Prefijo de país' })).toHaveTextContent('🇵🇪');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'https://api.whatsapp.com/send?phone=51987654321' }),
+        expect.anything(),
+      ),
+    );
+  },
+);

@@ -3,6 +3,7 @@ import { isValidLinkSlug, normalizeAssignedLinkDomains } from '@/lib/link-domain
 import { isValidLinkDestinationUrl } from '@/lib/link-variables';
 import { parseRequest } from '@/lib/request';
 import { badRequest, json, ok, serverError, unauthorized } from '@/lib/response';
+import { isValidWhatsAppUrl, isWhatsAppLink } from '@/lib/whatsapp-link';
 import { canDeleteLink, canUpdateLink, canViewLink } from '@/permissions';
 import { deleteLink, getLink, getShortDomainIds, updateLink } from '@/queries/prisma';
 
@@ -60,6 +61,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ lin
 
   if (!(await canUpdateLink(auth, linkId))) {
     return unauthorized();
+  }
+
+  const existing = await getLink(linkId);
+  if (!existing) return badRequest({ message: 'Link not found.' });
+  if (
+    url !== undefined &&
+    isWhatsAppLink(existing.type) &&
+    !isValidWhatsAppUrl(existing.type, url, true)
+  ) {
+    return badRequest({ message: 'Invalid WhatsApp destination.' });
   }
 
   try {

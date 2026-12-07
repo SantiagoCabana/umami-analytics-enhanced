@@ -341,6 +341,7 @@ model Link {
   id                     String    @id() @map("link_id") @db.Uuid
   name                   String    @db.VarChar(100)
   url                    String    @db.VarChar(2000)
+  type                   String    @default("link") @db.VarChar(20)
   slug                   String    @unique() @db.VarChar(100)
   isDefaultDomainEnabled Boolean   @default(true) @map("is_default_domain_enabled")
   userId                 String?   @map("user_id") @db.Uuid

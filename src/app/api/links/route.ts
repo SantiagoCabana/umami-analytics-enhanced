@@ -8,6 +8,7 @@ import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, forbidden, json, serverError, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { canCreateCloudLinks } from '@/lib/subscription';
+import { isValidWhatsAppUrl, isWhatsAppLink } from '@/lib/whatsapp-link';
 import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
 import { createLink, getShortDomainIds, getUserLinks } from '@/queries/prisma';
 
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
     ...pagingParams,
     ...searchParams,
     ...sortingParams,
+    type: z.literal('whatsapp').optional(),
   });
 
   const { auth, query, error } = await parseRequest(request, schema);
@@ -26,7 +28,7 @@ export async function GET(request: Request) {
 
   const filters = await getQueryFilters(query);
 
-  const links = await getUserLinks(auth.user.id, filters);
+  const links = await getUserLinks(auth.user.id, filters, query.type === 'whatsapp');
 
   return json(links);
 }
@@ -34,6 +36,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const schema = z.object({
     name: z.string().max(100),
+    type: z.enum(['link', 'whatsapp-chat', 'whatsapp-group']).default('link'),
     url: z
       .string()
       .trim()
@@ -54,7 +57,10 @@ export async function POST(request: Request) {
     return error();
   }
 
-  const { id, name, url, slug, teamId, domains, isDefaultDomainEnabled = true } = body;
+  const { id, name, url, slug, teamId, domains, type, isDefaultDomainEnabled = true } = body;
+  if (isWhatsAppLink(type) && !isValidWhatsAppUrl(type, url, true)) {
+    return badRequest({ message: 'Invalid WhatsApp destination.' });
+  }
   const assignedDomains = normalizeAssignedLinkDomains(domains || []);
   const assignedDomainIds = assignedDomains ? await getShortDomainIds(assignedDomains) : null;
 
@@ -89,6 +95,7 @@ export async function POST(request: Request) {
     id: id ?? uuid(),
     name,
     url,
+    type,
     slug,
     isDefaultDomainEnabled,
     teamId,

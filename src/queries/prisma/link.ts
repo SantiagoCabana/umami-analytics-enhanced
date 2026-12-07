@@ -79,23 +79,25 @@ export async function getLinks(
   return pagedQuery('link', { ...criteria, where, include: linkInclude }, sortFilters);
 }
 
-export async function getUserLinks(userId: string, filters?: QueryFilters) {
+export async function getUserLinks(userId: string, filters?: QueryFilters, whatsapp = false) {
   return getLinks(
     {
       where: {
         userId,
         deletedAt: null,
+        ...(whatsapp ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } } : {}),
       },
     },
     filters,
   );
 }
 
-export async function getTeamLinks(teamId: string, filters?: QueryFilters) {
+export async function getTeamLinks(teamId: string, filters?: QueryFilters, whatsapp = false) {
   return getLinks(
     {
       where: {
         teamId,
+        ...(whatsapp ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } } : {}),
       },
     },
     filters,

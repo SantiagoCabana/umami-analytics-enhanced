@@ -4,6 +4,7 @@ import { IconLabel } from '@/components/common/IconLabel';
 import Link from '@/components/common/Link';
 import { useMessages, useNavigation } from '@/components/hooks';
 import { Globe, Grid2x2, LayoutDashboard, LinkIcon, PanelsLeftBottom } from '@/components/icons';
+import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 import { MobileMenuButton } from '@/components/input/MobileMenuButton';
 import { UserButton } from '@/components/input/UserButton';
 import { Logo } from '@/components/svg';
@@ -45,6 +46,12 @@ export function MobileNav() {
       label: t(labels.links),
       path: '/links',
       icon: <LinkIcon />,
+    },
+    {
+      id: 'whatsapp',
+      label: 'WhatsApp',
+      path: '/whatsapp',
+      icon: <WhatsAppIcon />,
     },
     {
       id: 'pixels',

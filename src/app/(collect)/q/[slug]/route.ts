@@ -12,6 +12,7 @@ import {
 import { getLinkVariableNames, resolveLinkVariables } from '@/lib/link-variables';
 import redis from '@/lib/redis';
 import { notFound } from '@/lib/response';
+import { isValidWhatsAppUrl, isWhatsAppLink, unwrapWhatsAppChatUrl } from '@/lib/whatsapp-link';
 import {
   findLinkByDefaultDomain,
   findLinkByDomain,
@@ -64,13 +65,34 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
 
   const variables = await getLinkVariablesByNames(getLinkVariableNames(link.url));
-  const destination = resolveLinkVariables(
+  let destination = resolveLinkVariables(
     link.url,
     Object.fromEntries(variables.map(variable => [variable.name, variable.value])),
   );
 
+  if (link.type === 'whatsapp-chat') {
+    try {
+      const unwrapped = unwrapWhatsAppChatUrl(destination);
+      if (!unwrapped) return notFound();
+      const wasUnwrapped = unwrapped !== destination;
+      destination = unwrapped;
+      const url = new URL(destination);
+      const phone = url.searchParams.get('phone');
+      if (phone?.startsWith('+') && !wasUnwrapped && !url.searchParams.has('token')) {
+        url.searchParams.set('phone', phone.slice(1));
+        destination = url.toString();
+      }
+    } catch {
+      return notFound();
+    }
+  }
+
   // Validate the resolved destination before recording a click or redirecting.
-  if (!isValidLinkUrl(destination, !!process.env.CLOUD_MODE)) {
+  if (
+    !isValidLinkUrl(destination, !!process.env.CLOUD_MODE) ||
+    (isWhatsAppLink(link.type) &&
+      !isValidWhatsAppUrl(link.type, destination, false, link.type === 'whatsapp-chat'))
+  ) {
     return notFound();
   }
 
@@ -91,5 +113,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   await POST(req);
 
-  return NextResponse.redirect(destination);
+  const response = NextResponse.redirect(destination);
+  if (isWhatsAppLink(link.type)) {
+    response.headers.set('Cache-Control', 'no-store');
+    response.headers.set('Referrer-Policy', 'no-referrer');
+  }
+  return response;
 }

@@ -50,10 +50,19 @@ export function MultiSelect({
     <MenuTrigger>
       <Button
         variant="outline"
-        className="w-full justify-between"
+        className="w-full min-w-0 justify-between"
         style={{ maxWidth: '100%', overflow: 'hidden' }}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span
+          style={{
+            minWidth: 0,
+            flex: '1 1 0%',
+            textAlign: 'start',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {displayValue ?? placeholder}
         </span>
         <Icon rotate={90} size="sm" aria-hidden="true">

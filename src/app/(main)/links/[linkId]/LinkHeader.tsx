@@ -9,7 +9,11 @@ export function LinkHeader({ showActions = true }: { showActions?: boolean }) {
   const link = useLink();
 
   return (
-    <PageHeader title={link.name} description={link.url} icon={<Link />}>
+    <PageHeader
+      title={link.name}
+      description={link.type?.startsWith('whatsapp-') ? 'WhatsApp' : link.url}
+      icon={<Link />}
+    >
       {showActions && link.id && (
         <LinkHeaderActions
           linkId={link.id}

@@ -40,7 +40,11 @@ function LinkEditHeader() {
           <IconLabel icon={<ArrowLeft />} label={t(labels.link)} />
         </Link>
       </Column>
-      <PageHeader title={link.name} description={link.url} icon={<LinkIcon />} />
+      <PageHeader
+        title={link.name}
+        description={link.type?.startsWith('whatsapp-') ? 'WhatsApp' : link.url}
+        icon={<LinkIcon />}
+      />
     </>
   );
 }

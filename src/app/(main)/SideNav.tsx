@@ -24,6 +24,7 @@ import {
   PanelLeft,
   PanelsLeftBottom,
 } from '@/components/icons';
+import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
 import { UserButton } from '@/components/input/UserButton';
 import { Logo } from '@/components/svg';
 
@@ -60,6 +61,12 @@ export function SideNav(props: any) {
       label: t(labels.links),
       path: '/links',
       icon: <LinkIcon />,
+    },
+    {
+      id: 'whatsapp',
+      label: 'WhatsApp',
+      path: '/whatsapp',
+      icon: <WhatsAppIcon />,
     },
     {
       id: 'pixels',

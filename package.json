@@ -109,6 +109,7 @@
     "jsonwebtoken": "^9.0.3",
     "jszip": "^3.10.2",
     "kafkajs": "^2.1.0",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.74.0",
     "maxmind": "^5.1.0",
     "motion": "^14.14.0",

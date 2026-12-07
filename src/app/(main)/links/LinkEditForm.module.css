@@ -1,0 +1,72 @@
+.whatsappDestination {
+  min-width: 0;
+  border-top: 1px solid var(--zen-border);
+  padding-top: 1rem;
+}
+
+.fixedError {
+  position: relative;
+}
+
+.phoneLabelRow {
+  position: relative;
+  min-height: 14px;
+  padding-inline-end: 100px;
+}
+
+.modeSwitch {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  gap: 0;
+  border: 1px solid var(--zen-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.modeSwitch button {
+  min-width: 0;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 0;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.modeSwitch button.modeActive {
+  background: var(--zen-border);
+}
+
+.fixedError :global([role="alert"]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fixedError:has([role="alert"]) :global([data-slot="input-group"])::after,
+.fixedError:has([role="alert"]) :global([data-slot="select-trigger"])::after {
+  content: "*";
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 3px;
+  color: var(--zen-status-error);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .whatsappDestination {
+    border-top: 0;
+    border-inline-start: 1px solid var(--zen-border);
+    padding-top: 0;
+    padding-inline-start: 1rem;
+  }
+}

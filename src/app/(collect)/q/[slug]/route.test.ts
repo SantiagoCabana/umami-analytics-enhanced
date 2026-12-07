@@ -101,6 +101,56 @@ test('resolves destination variables on each redirect', async () => {
   expect(response.headers.get('location')).toBe('https://destination.example.com/?token=a%26b%20c');
 });
 
+test.each([
+  ['whatsapp-chat', 'https://api.whatsapp.com/send?phone=51987654321&text=Hola'],
+  ['whatsapp-group', 'https://chat.whatsapp.com/example123'],
+])('WhatsApp %s redirects directly and records one click', async (type, url) => {
+  findLinkByDefaultDomainMock.mockResolvedValue({ ...link, type, url });
+  const response = await GET(request(), params);
+  expect(response.status).toBe(307);
+  expect(response.headers.get('location')).toBe(url);
+  expect(postMock).toHaveBeenCalledOnce();
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+test('does not redirect a WhatsApp link to an unrelated host', async () => {
+  findLinkByDefaultDomainMock.mockResolvedValue({ ...link, type: 'whatsapp-chat' });
+  const response = await GET(request(), params);
+  expect(response.status).toBe(404);
+  expect(postMock).not.toHaveBeenCalled();
+});
+
+test('retains a WhatsApp URL from a variable and appends the message once', async () => {
+  const base = 'https://api.whatsapp.com/send?phone=%2B51987654321&token=signed.token&fbclid=abc';
+  findLinkByDefaultDomainMock.mockResolvedValue({
+    ...link,
+    type: 'whatsapp-chat',
+    url: `https://api.whatsapp.com/send?phone=${variable('telefono')}&text=Hola`,
+  });
+  getLinkVariablesByNamesMock.mockResolvedValue([{ name: 'telefono', value: base }] as any);
+  const response = await GET(request(), params);
+  expect(response.status).toBe(307);
+  expect(response.headers.get('location')).toBe(`${base}&text=Hola`);
+});
+
+test.each([
+  ['+51987654321', 307],
+  ['51987654321', 307],
+  ['evil.test', 404],
+  ['', 404],
+])('resolves and validates a WhatsApp phone variable: %s', async (phone, status) => {
+  findLinkByDefaultDomainMock.mockResolvedValue({
+    ...link,
+    type: 'whatsapp-chat',
+    url: `https://api.whatsapp.com/send?phone=${variable('telefono')}`,
+  });
+  getLinkVariablesByNamesMock.mockResolvedValue([{ name: 'telefono', value: phone }] as any);
+  const response = await GET(request(), params);
+  expect(response.status).toBe(status);
+  if (status === 307) expect(response.headers.get('location')).toContain('phone=51987654321');
+  else expect(postMock).not.toHaveBeenCalled();
+});
+
 test('keeps undefined destination variables literal', async () => {
   findShortDomainByHostnameMock.mockResolvedValue(null);
   findLinkByDefaultDomainMock.mockResolvedValue({

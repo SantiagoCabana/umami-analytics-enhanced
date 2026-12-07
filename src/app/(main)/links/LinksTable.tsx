@@ -18,10 +18,12 @@ import { LinkEditButton } from './LinkEditButton';
 
 export interface LinksTableProps extends DataTableProps {
   showActions?: boolean;
+  whatsapp?: boolean;
 }
 
 export function LinksTable({
   showActions,
+  whatsapp,
   data = [],
   ...props
 }: LinksTableProps & { data?: any[] }) {
@@ -46,6 +48,11 @@ export function LinksTable({
           return <Link href={renderUrl(`/links/${id}`)}>{name}</Link>;
         }}
       </DataColumn>
+      {whatsapp && (
+        <DataColumn id="type" label="Tipo" width="100px">
+          {({ type }: any) => (type === 'whatsapp-group' ? 'Grupo' : 'Chat')}
+        </DataColumn>
+      )}
       <DataColumn
         id="slug"
         label={<SortableLabel label={t(labels.link)} sortKey="slug" />}
@@ -67,17 +74,23 @@ export function LinksTable({
           );
         }}
       </DataColumn>
-      <DataColumn
-        id="url"
-        label={<SortableLabel label={t(labels.destinationUrl)} sortKey="url" />}
-        width="1.1fr"
-        style={{ minWidth: 0 }}
-        className="items-center"
-      >
-        {({ url }: any) => {
-          return <ExternalLink href={url}>{url}</ExternalLink>;
-        }}
-      </DataColumn>
+      {!whatsapp && (
+        <DataColumn
+          id="url"
+          label={<SortableLabel label={t(labels.destinationUrl)} sortKey="url" />}
+          width="1.1fr"
+          style={{ minWidth: 0 }}
+          className="items-center"
+        >
+          {({ url, type }: any) => {
+            return type?.startsWith('whatsapp-') ? (
+              'WhatsApp'
+            ) : (
+              <ExternalLink href={url}>{url}</ExternalLink>
+            );
+          }}
+        </DataColumn>
+      )}
       <DataColumn
         id="chart"
         label={<span style={{ whiteSpace: 'normal' }}>{`${t(labels.visitors)} (7d)`}</span>}

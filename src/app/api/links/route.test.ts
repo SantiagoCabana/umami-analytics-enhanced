@@ -53,6 +53,22 @@ beforeEach(() => {
   vi.unstubAllEnvs();
 });
 
+test('rejects a WhatsApp link to an unrelated host', async () => {
+  parseRequestMock.mockResolvedValue({
+    auth: { user: { id: 'user-1' } },
+    body: {
+      name: 'Bad',
+      url: 'https://evil.example/send?phone=51987654321',
+      slug: 'abcdefgh',
+      type: 'whatsapp-chat',
+    },
+    error: undefined,
+  });
+  const response = await POST(new Request('http://localhost/api/links', { method: 'POST' }));
+  expect(response.status).toBe(400);
+  expect(createLinkMock).not.toHaveBeenCalled();
+});
+
 test('POST requires link slugs to be at least 8 characters so create matches edit validation', async () => {
   parseRequestMock.mockResolvedValue({
     auth: {

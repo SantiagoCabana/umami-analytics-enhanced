@@ -113,6 +113,40 @@ test.each([
   expect(response.headers.get('cache-control')).toBe('no-store');
 });
 
+test.each([
+  [
+    'whatsapp-chat',
+    'https://api.whatsapp.com/send?phone=51987654321&text=Hola',
+    'whatsapp://send?phone=51987654321&amp;text=Hola',
+  ],
+  ['whatsapp-group', 'https://chat.whatsapp.com/example123', 'whatsapp://chat?code=example123'],
+])('mobile %s attempts the app and retains an HTTPS fallback', async (type, url, appUrl) => {
+  findLinkByDefaultDomainMock.mockResolvedValue({ ...link, type, url });
+  const mobile = new Request('https://url.practis.pe/q/abcdefgh', {
+    headers: { host: 'url.practis.pe', 'user-agent': 'Mozilla/5.0 (Linux; Android 14)' },
+  });
+  const response = await GET(mobile, params);
+  const html = await response.text();
+  expect(response.status).toBe(200);
+  expect(html).toContain(`href="${appUrl}"`);
+  expect(html).toContain(`href="${url.replaceAll('&', '&amp;')}"`);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(postMock).toHaveBeenCalledOnce();
+});
+
+test('escapes destination data in the mobile page', async () => {
+  findLinkByDefaultDomainMock.mockResolvedValue({
+    ...link,
+    type: 'whatsapp-chat',
+    url: 'https://api.whatsapp.com/send?phone=51987654321&text=%3C%2Fscript%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E',
+  });
+  const mobile = new Request('https://url.practis.pe/q/abcdefgh', {
+    headers: { host: 'url.practis.pe', 'user-agent': 'Android' },
+  });
+  const html = await (await GET(mobile, params)).text();
+  expect(html).not.toContain('<script>alert(1)</script>');
+});
+
 test('does not redirect a WhatsApp link to an unrelated host', async () => {
   findLinkByDefaultDomainMock.mockResolvedValue({ ...link, type: 'whatsapp-chat' });
   const response = await GET(request(), params);

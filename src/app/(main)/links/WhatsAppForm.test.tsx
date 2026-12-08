@@ -81,15 +81,23 @@ test('creates a chat with optional variables safely encoded', async () => {
   fireEvent.change(screen.getByLabelText('Nro. de WhatsApp'), {
     target: { value: '51987654321' },
   });
+  expect(screen.getByLabelText('Mensaje Personalizado').tagName).toBe('TEXTAREA');
+  expect(screen.getByLabelText('Mensaje Personalizado')).toHaveStyle({
+    height: '120px',
+    maxHeight: '120px',
+    lineHeight: '24px',
+    overflowY: 'auto',
+  });
+  expect(screen.getByLabelText('Mensaje Personalizado')).toHaveAttribute('rows', '4');
   fireEvent.change(screen.getByLabelText('Mensaje Personalizado'), {
-    target: { value: `Hola \${nombre} & amigos` },
+    target: { value: `Hola \${nombre}\n& amigos` },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'whatsapp-chat',
-        url: `https://api.whatsapp.com/send?phone=51987654321&text=Hola%20\${nombre}%20%26%20amigos`,
+        url: `https://api.whatsapp.com/send?phone=51987654321&text=Hola%20\${nombre}%0A%26%20amigos`,
       }),
       expect.anything(),
     ),

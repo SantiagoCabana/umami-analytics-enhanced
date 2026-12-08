@@ -351,7 +351,13 @@ export function LinkEditForm({
                   )}
                 </Column>
                 <FormField label="Mensaje Personalizado" name="message">
-                  <TextField autoComplete="off" />
+                  <TextField
+                    asTextArea
+                    rows={4}
+                    resize="none"
+                    autoComplete="off"
+                    style={{ height: 120, maxHeight: 120, lineHeight: '24px', overflowY: 'auto' }}
+                  />
                 </FormField>
               </>
             ) : (
@@ -479,10 +485,10 @@ export function LinkEditForm({
             {!whatsappLink && <p className="text-sm text-muted">{t(messages.linkVariableHelp)}</p>}
             {whatsappLink ? (
               <Grid
-                columns={{ base: 'minmax(0, 1fr)', md: 'minmax(0, 2fr) minmax(0, 3fr)' }}
+                columns={{ base: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 2fr)' }}
                 gap
                 className="border-t border-edge pt-4"
-                style={{ alignItems: 'stretch' }}
+                style={{ alignItems: 'start' }}
               >
                 {domainFields}
                 <div className={styles.whatsappDestination}>{destinationFields}</div>

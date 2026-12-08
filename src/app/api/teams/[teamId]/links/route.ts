@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ team
     ...pagingParams,
     ...searchParams,
     ...sortingParams,
-    type: z.enum(['link', 'whatsapp']).optional(),
+    type: z.enum(['link', 'whatsapp', 'whatsapp-chat', 'whatsapp-group']).optional(),
   });
   const { teamId } = await params;
   const { auth, query, error } = await parseRequest(request, schema);

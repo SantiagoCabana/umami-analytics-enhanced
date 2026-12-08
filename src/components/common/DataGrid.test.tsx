@@ -6,6 +6,20 @@ import { DataGrid } from './DataGrid';
 
 const query: any = { data: { data: [], count: 0 }, isLoading: false, isFetching: false };
 
+test('places inline actions in the same toolbar as search', () => {
+  render(
+    <DataGrid query={query} allowSearch inlineActions renderActions={() => <button>Filtro</button>}>
+      {null}
+    </DataGrid>,
+  );
+  const toolbar = screen.getByRole('searchbox').closest('[role="search"]')
+    ?.parentElement?.parentElement;
+  expect(toolbar).toContainElement(screen.getByRole('button', { name: 'Filtro' }));
+  expect(
+    screen.getByRole('searchbox').closest('[role="search"]')?.parentElement?.nextElementSibling,
+  ).toBe(screen.getByRole('button', { name: 'Filtro' }));
+});
+
 beforeEach(() => {
   vi.useFakeTimers();
 });

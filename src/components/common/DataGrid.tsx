@@ -42,6 +42,7 @@ export interface DataGridProps {
   allowPaging?: boolean;
   autoFocus?: boolean;
   renderActions?: () => ReactNode;
+  inlineActions?: boolean;
   renderEmpty?: () => ReactNode;
   children: ReactNode | ((data: any) => ReactNode);
 }
@@ -54,6 +55,7 @@ export function DataGrid({
   allowPaging = true,
   autoFocus,
   renderActions,
+  inlineActions = false,
   renderEmpty = () => <Empty />,
   children,
 }: DataGridProps) {
@@ -141,7 +143,10 @@ export function DataGrid({
     <Column gap="4" minHeight="300px">
       <Row alignItems="center" wrap="wrap" gap>
         {allowSearch && (
-          <div className="w-full max-w-md" style={{ maxWidth: searchWidth }}>
+          <div
+            className={inlineActions ? 'flex-1 min-w-[120px] max-w-md' : 'w-full max-w-md'}
+            style={{ maxWidth: searchWidth }}
+          >
             <SearchField
               value={search}
               onSearch={handleSearch}
@@ -152,14 +157,17 @@ export function DataGrid({
             />
           </div>
         )}
+        {inlineActions && renderActions?.()}
         <Row
           alignItems="center"
           gap
           style={
-            isMobile ? { width: '100%', justifyContent: 'flex-start' } : { marginLeft: 'auto' }
+            isMobile && !inlineActions
+              ? { width: '100%', justifyContent: 'flex-start' }
+              : { marginLeft: 'auto' }
           }
         >
-          {renderActions?.()}
+          {!inlineActions && renderActions?.()}
           {!isMobile && viewToggleButton}
         </Row>
       </Row>

@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ROLES } from '@/lib/constants';
 import { render, screen } from '@/test/render';
@@ -21,8 +22,20 @@ vi.mock('@/components/hooks', async () => ({
 vi.mock('./LinkVariablesButton', () => ({ LinkVariablesButton: () => null }));
 vi.mock('./LinkAddButton', () => ({ LinkAddButton: () => <button>Add link</button> }));
 vi.mock('./LinksDataTable', () => ({
-  LinksDataTable: ({ showActions }: { showActions: boolean }) => (
-    <div>{showActions ? 'Edit and delete available' : 'No actions'}</div>
+  LinksDataTable: ({
+    showActions,
+    whatsappType,
+    filter,
+  }: {
+    showActions: boolean;
+    whatsappType: string;
+    filter: React.ReactNode;
+  }) => (
+    <div>
+      {filter}
+      {showActions ? 'Edit and delete available' : 'No actions'}
+      <span>{whatsappType}</span>
+    </div>
   ),
 }));
 
@@ -31,6 +44,20 @@ beforeEach(() => {
   state.role = ROLES.user;
   state.team = { id: 'team-1', members: [{ userId: 'user-1', role: ROLES.teamMember }] };
   state.isError = false;
+});
+
+test('filters WhatsApp links by chat and group', async () => {
+  render(<LinksPage whatsapp />);
+  const filter = screen.getByRole('combobox', { name: 'Filtrar por tipo de WhatsApp' });
+  await userEvent.click(filter);
+  await userEvent.click(await screen.findByRole('option', { name: 'Chats' }));
+  expect(screen.getByText('whatsapp-chat')).toBeInTheDocument();
+  await userEvent.click(filter);
+  await userEvent.click(await screen.findByRole('option', { name: 'Grupos' }));
+  expect(screen.getByText('whatsapp-group')).toBeInTheDocument();
+  await userEvent.click(filter);
+  await userEvent.click(await screen.findByRole('option', { name: 'Todos' }));
+  expect(screen.getByText('whatsapp')).toBeInTheDocument();
 });
 
 test.each(['/links', '/links?search=campaign', '/links?page=2', '/links?search=campaign&page=2'])(

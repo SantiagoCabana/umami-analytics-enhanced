@@ -82,7 +82,7 @@ export async function getLinks(
 export async function getUserLinks(
   userId: string,
   filters?: QueryFilters,
-  type?: 'link' | 'whatsapp',
+  type?: 'link' | 'whatsapp' | 'whatsapp-chat' | 'whatsapp-group',
 ) {
   return getLinks(
     {
@@ -91,8 +91,8 @@ export async function getUserLinks(
         deletedAt: null,
         ...(type === 'whatsapp'
           ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } }
-          : type === 'link'
-            ? { type: 'link' }
+          : type
+            ? { type }
             : {}),
       },
     },
@@ -103,7 +103,7 @@ export async function getUserLinks(
 export async function getTeamLinks(
   teamId: string,
   filters?: QueryFilters,
-  type?: 'link' | 'whatsapp',
+  type?: 'link' | 'whatsapp' | 'whatsapp-chat' | 'whatsapp-group',
 ) {
   return getLinks(
     {
@@ -111,8 +111,8 @@ export async function getTeamLinks(
         teamId,
         ...(type === 'whatsapp'
           ? { type: { in: ['whatsapp-chat', 'whatsapp-group'] } }
-          : type === 'link'
-            ? { type: 'link' }
+          : type
+            ? { type }
             : {}),
       },
     },

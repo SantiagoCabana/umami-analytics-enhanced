@@ -1,5 +1,6 @@
 'use client';
-import { Column, Row } from '@umami/react-zen';
+import { Column, ListItem, Row, Select } from '@umami/react-zen';
+import { useState } from 'react';
 import { LinksDataTable } from '@/app/(main)/links/LinksDataTable';
 import { PageBody } from '@/components/common/PageBody';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -12,8 +13,8 @@ import {
   useSubscription,
   useTeamQuery,
 } from '@/components/hooks';
-import { ROLES } from '@/lib/constants';
 import { WhatsAppIcon } from '@/components/icons/WhatsAppIcon';
+import { ROLES } from '@/lib/constants';
 import { LinkAddButton } from './LinkAddButton';
 import { LinksUpgradePlaceholder } from './LinksUpgradePlaceholder';
 import { LinkVariablesButton } from './LinkVariablesButton';
@@ -21,7 +22,10 @@ import { LinkVariablesButton } from './LinkVariablesButton';
 export function LinksPage({ whatsapp = false }: { whatsapp?: boolean }) {
   const { user } = useLoginQuery();
   const { t, labels } = useMessages();
-  const { teamId, query } = useNavigation();
+  const { teamId, query, router, updateParams } = useNavigation();
+  const [whatsappType, setWhatsappType] = useState<'whatsapp' | 'whatsapp-chat' | 'whatsapp-group'>(
+    'whatsapp',
+  );
   const { data: team, isError } = useTeamQuery(teamId);
   const { hasFeature, isLoading } = useSubscription(teamId);
   // Same query as LinksDataTable, so this shares its request rather than adding one.
@@ -65,7 +69,34 @@ export function LinksPage({ whatsapp = false }: { whatsapp?: boolean }) {
           {showUpgrade ? (
             <LinksUpgradePlaceholder />
           ) : (
-            <LinksDataTable showActions={showActions} whatsapp={whatsapp} />
+            <LinksDataTable
+              showActions={showActions}
+              whatsapp={whatsapp}
+              whatsappType={whatsappType}
+              filter={
+                whatsapp && (
+                  <Select
+                    value={whatsappType}
+                    onChange={value => {
+                      if (
+                        value === 'whatsapp' ||
+                        value === 'whatsapp-chat' ||
+                        value === 'whatsapp-group'
+                      ) {
+                        setWhatsappType(value);
+                        if (query.page && query.page !== '1')
+                          router.replace(updateParams({ page: 1 }));
+                      }
+                    }}
+                    triggerProps={{ 'aria-label': 'Filtrar por tipo de WhatsApp' }}
+                  >
+                    <ListItem id="whatsapp">Todos</ListItem>
+                    <ListItem id="whatsapp-chat">Chats</ListItem>
+                    <ListItem id="whatsapp-group">Grupos</ListItem>
+                  </Select>
+                )
+              }
+            />
           )}
         </Panel>
       </Column>

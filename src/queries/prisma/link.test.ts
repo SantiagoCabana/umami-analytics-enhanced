@@ -55,6 +55,14 @@ test.each([getUserLinks, getTeamLinks])(
       }),
       expect.anything(),
     );
+    for (const type of ['whatsapp-chat', 'whatsapp-group'] as const) {
+      await list('owner', undefined, type);
+      expect(pagedQueryMock).toHaveBeenLastCalledWith(
+        'link',
+        expect.objectContaining({ where: expect.objectContaining({ type }) }),
+        expect.anything(),
+      );
+    }
     await list('owner');
     expect(pagedQueryMock.mock.lastCall?.[1].where).not.toHaveProperty('type');
   },

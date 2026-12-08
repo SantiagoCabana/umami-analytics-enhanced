@@ -8,7 +8,8 @@ import { getQueryFilters, parseRequest } from '@/lib/request';
 import { badRequest, forbidden, json, serverError, unauthorized } from '@/lib/response';
 import { pagingParams, searchParams, sortingParams } from '@/lib/schema';
 import { canCreateCloudLinks } from '@/lib/subscription';
-import { isValidWhatsAppUrl, isWhatsAppLink } from '@/lib/whatsapp-link';
+import { isWhatsAppLink } from '@/lib/whatsapp-link';
+import { isValidWhatsAppDestination } from '@/lib/whatsapp-link-server';
 import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
 import { createLink, getShortDomainIds, getUserLinks } from '@/queries/prisma';
 
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
   }
 
   const { id, name, url, slug, teamId, domains, type, isDefaultDomainEnabled = true } = body;
-  if (isWhatsAppLink(type) && !isValidWhatsAppUrl(type, url, true)) {
+  if (isWhatsAppLink(type) && !(await isValidWhatsAppDestination(type, url))) {
     return badRequest({ message: 'Invalid WhatsApp destination.' });
   }
   const assignedDomains = normalizeAssignedLinkDomains(domains || []);

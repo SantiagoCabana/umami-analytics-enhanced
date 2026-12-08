@@ -13,8 +13,8 @@ import {
   Select,
   TextField,
 } from '@umami/react-zen';
-import { useState } from 'react';
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js';
+import { useState } from 'react';
 import { MultiSelect, MultiSelectItem } from '@/components/common/MultiSelect';
 import {
   useApi,
@@ -27,7 +27,12 @@ import { useUpdateQuery } from '@/components/hooks/queries/useUpdateQuery';
 import { RefreshCw } from '@/components/icons';
 import { getRandomChars } from '@/lib/generate';
 import { isValidLinkDestinationUrl } from '@/lib/link-variables';
-import { buildWhatsAppChatUrl, isValidWhatsAppUrl, isWhatsAppLink } from '@/lib/whatsapp-link';
+import {
+  buildWhatsAppChatUrl,
+  isValidWhatsAppUrl,
+  isWhatsAppLink,
+  parseWhatsAppVariableUrl,
+} from '@/lib/whatsapp-link';
 import styles from './LinkEditForm.module.css';
 
 const generateId = () => getRandomChars(9);
@@ -105,6 +110,7 @@ export function LinkEditForm({
   const hostUrl = baseDomain ? `${defaultDomainLabel}/q` : `${globalThis?.location?.origin}/q`;
   const defaultDomainUrls = [hostUrl, ...linkDomains.map(domain => `https://${domain}/q`)];
   const { data, isLoading } = useLinkQuery(linkId);
+  const { data: variables } = useLinkVariablesQuery();
   const linkData = data && {
     ...data,
     domains: [
@@ -113,7 +119,9 @@ export function LinkEditForm({
     ],
   };
   const whatsappType = data?.type || (whatsapp ? 'whatsapp-chat' : 'link');
-  const parsedUrl = data && isWhatsAppLink(whatsappType) ? new URL(data.url) : null;
+  const variableUrl =
+    data && whatsappType === 'whatsapp-chat' ? parseWhatsAppVariableUrl(data.url) : null;
+  const parsedUrl = data && isWhatsAppLink(whatsappType) && !variableUrl ? new URL(data.url) : null;
   const [defaultSlug] = useState(generateId());
   const [selectedPrefix, setSelectedPrefix] = useState('');
   const [countrySearch, setCountrySearch] = useState('');
@@ -121,9 +129,12 @@ export function LinkEditForm({
 
   const handleSubmit = async ({ domains = [], phone, message, groupUrl, ...data }: any) => {
     const type = linkId ? whatsappType : data.type;
+    const variable = variables?.find((v: { name: string }) => `\${${v.name}}` === phone);
     const url =
       type === 'whatsapp-chat'
-        ? buildWhatsAppChatUrl(phone, message || '')
+        ? variableUrl && variableUrl.phone === phone && variableUrl.message === (message || '')
+          ? linkData.url
+          : buildWhatsAppChatUrl(phone, message || '', variable?.value)
         : type === 'whatsapp-group'
           ? groupUrl
           : data.url;
@@ -170,8 +181,8 @@ export function LinkEditForm({
         domains: [DEFAULT_DOMAIN],
         type: whatsappType,
         ...linkData,
-        phone: parsedUrl?.searchParams.get('phone') || '',
-        message: parsedUrl?.searchParams.get('text') || '',
+        phone: variableUrl?.phone || parsedUrl?.searchParams.get('phone') || '',
+        message: variableUrl?.message ?? parsedUrl?.searchParams.get('text') ?? '',
         groupUrl: whatsappType === 'whatsapp-group' ? data?.url : '',
       }}
     >
@@ -271,8 +282,22 @@ export function LinkEditForm({
                       className={styles.fixedError}
                       rules={{
                         required: t(labels.required),
-                        validate: (value: string) =>
-                          /^\$\{[a-z][a-z0-9_]{0,63}\}$/i.test(value) || 'Selecciona una variable.',
+                        validate: (value: string) => {
+                          const variable = variables?.find(
+                            (v: { name: string }) => `\${${v.name}}` === value,
+                          );
+                          return (
+                            (!!variable &&
+                              (/^\+?[1-9]\d{6,14}$/.test(variable.value) ||
+                                isValidWhatsAppUrl(
+                                  'whatsapp-chat',
+                                  variable.value,
+                                  false,
+                                  true,
+                                ))) ||
+                            'Selecciona una variable con un número o URL de WhatsApp válido.'
+                          );
+                        },
                       }}
                     >
                       <PhoneVariableSelect />

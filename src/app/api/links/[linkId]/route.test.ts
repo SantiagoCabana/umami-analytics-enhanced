@@ -2,6 +2,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { parseRequest } from '@/lib/request';
 import { POST } from './route';
 
+vi.mock('@/lib/whatsapp-link-server', () => ({ isValidWhatsAppDestination: vi.fn() }));
+
 vi.mock('@/lib/request', () => ({
   parseRequest: vi.fn(),
 }));

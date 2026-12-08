@@ -167,6 +167,23 @@ test('retains a WhatsApp URL from a variable and appends the message once', asyn
   expect(response.headers.get('location')).toBe(`${base}&text=Hola`);
 });
 
+test('preserves the original HTTPS redirect on mobile for a full URL variable', async () => {
+  const base = 'https://api.whatsapp.com/send?phone=%2B51987654321&token=signed.token&fbclid=abc';
+  findLinkByDefaultDomainMock.mockResolvedValue({
+    ...link,
+    type: 'whatsapp-chat',
+    url: `${variable('telefono')}&text=Hola`,
+  });
+  getLinkVariablesByNamesMock.mockResolvedValue([{ name: 'telefono', value: base }] as any);
+  const response = await GET(
+    new Request('https://url.practis.pe/q/abcdefgh', {
+      headers: { host: 'url.practis.pe', 'user-agent': 'Android' },
+    }),
+    params,
+  );
+  expect(response.headers.get('location')).toBe(`${base}&text=Hola`);
+});
+
 test.each([
   ['+51987654321', 307],
   ['51987654321', 307],

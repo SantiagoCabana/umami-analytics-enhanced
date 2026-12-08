@@ -6,6 +6,12 @@ import { canCreateTeamWebsite, canCreateWebsite } from '@/permissions';
 import { createLink, getShortDomainIds } from '@/queries/prisma';
 import { POST } from './route';
 
+vi.mock('@/lib/whatsapp-link-server', () => ({
+  isValidWhatsAppDestination: vi.fn(async (_type, url) =>
+    url.startsWith('https://api.whatsapp.com/'),
+  ),
+}));
+
 vi.mock('@/lib/request', () => ({
   getQueryFilters: vi.fn(),
   parseRequest: vi.fn(),

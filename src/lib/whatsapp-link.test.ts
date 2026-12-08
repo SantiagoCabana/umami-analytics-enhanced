@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 import { resolveLinkVariables } from './link-variables';
-import { buildWhatsAppChatUrl, isValidWhatsAppUrl, unwrapWhatsAppChatUrl } from './whatsapp-link';
+import {
+  buildWhatsAppChatUrl,
+  isValidWhatsAppUrl,
+  parseWhatsAppVariableUrl,
+  unwrapWhatsAppChatUrl,
+} from './whatsapp-link';
 
 test('builds a chat URL with correctly encoded static text and variables', () => {
   const url = buildWhatsAppChatUrl('51987654321', `Hola & \${nombre} #1`);
@@ -60,4 +65,18 @@ test('uses a full WhatsApp URL from a variable without modifying its signed para
       resolveLinkVariables(template, { telefono: 'https://evil.example/send?phone=51987654321' }),
     ),
   ).toBeNull();
+});
+
+test('stores a complete URL variable directly and parses existing messages', () => {
+  const base = 'https://api.whatsapp.com/send?phone=51987654321&token=signature&fbclid=abc';
+  const template = buildWhatsAppChatUrl(`\${telefono}`, 'Hola & José', base)!;
+  expect(template).toBe(`\${telefono}&text=Hola%20%26%20Jos%C3%A9`);
+  expect(parseWhatsAppVariableUrl(template)).toEqual({
+    phone: `\${telefono}`,
+    message: 'Hola & José',
+  });
+  expect(resolveLinkVariables(template, { telefono: base })).toBe(
+    `${base}&text=Hola%20%26%20Jos%C3%A9`,
+  );
+  expect(isValidWhatsAppUrl('whatsapp-chat', template, true)).toBe(true);
 });

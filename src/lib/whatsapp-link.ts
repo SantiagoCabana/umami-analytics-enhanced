@@ -21,13 +21,26 @@ export function unwrapWhatsAppChatUrl(value: string): string | null {
   }
 }
 
-export function buildWhatsAppChatUrl(phone: string, message: string) {
+export function buildWhatsAppChatUrl(phone: string, message: string, variableValue?: string) {
   phone = phone.replace(/^\+/, '');
   if (!/^[1-9]\d{6,14}$/.test(phone) && !/^\$\{[a-z][a-z0-9_]{0,63}\}$/i.test(phone)) return null;
   const text = message.replace(/\$\{[a-z][a-z0-9_]*\}|[^$]+|\$/gi, part =>
     /^\$\{[a-z][a-z0-9_]*\}$/i.test(part) ? part : encodeURIComponent(part),
   );
+  if (variableValue && isValidWhatsAppUrl('whatsapp-chat', variableValue, false, true)) {
+    return `${phone}${text ? `&text=${text}` : ''}`;
+  }
   return `https://api.whatsapp.com/send?phone=${phone}${text ? `&text=${text}` : ''}`;
+}
+
+export function parseWhatsAppVariableUrl(value: string) {
+  const match = value.match(/^(\$\{[a-z][a-z0-9_]{0,63}\})(?:&text=([^&]*))?$/i);
+  if (!match) return null;
+  try {
+    return { phone: match[1], message: decodeURIComponent((match[2] || '').replace(/\+/g, ' ')) };
+  } catch {
+    return null;
+  }
 }
 
 export function isValidWhatsAppUrl(
@@ -36,6 +49,7 @@ export function isValidWhatsAppUrl(
   allowTemplate = false,
   allowExtra = false,
 ) {
+  if (allowTemplate && type === 'whatsapp-chat' && parseWhatsAppVariableUrl(value)) return true;
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash)

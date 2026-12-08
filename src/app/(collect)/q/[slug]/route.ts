@@ -115,6 +115,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
 
   if (
     isWhatsAppLink(link.type) &&
+    !/^\$\{[a-z][a-z0-9_]*\}/i.test(link.url) &&
     /Android|iPhone|iPad|iPod/i.test(request.headers.get('user-agent') || '')
   ) {
     const url = new URL(destination);

@@ -56,11 +56,15 @@ function PhoneVariableSelect(props: {
             : 'Seleccionar variable'
       }
     >
-      {(data || []).map((variable: { id: string; name: string }) => (
-        <ListItem key={variable.id} id={`\${${variable.name}}`}>
-          {variable.name}
-        </ListItem>
-      ))}
+      {(data || [])
+        .filter((variable: { value: string }) =>
+          isValidWhatsAppUrl('whatsapp-chat', variable.value, false, true),
+        )
+        .map((variable: { id: string; name: string }) => (
+          <ListItem key={variable.id} id={`\${${variable.name}}`}>
+            {variable.name}
+          </ListItem>
+        ))}
     </Select>
   );
 }
@@ -288,14 +292,8 @@ export function LinkEditForm({
                           );
                           return (
                             (!!variable &&
-                              (/^\+?[1-9]\d{6,14}$/.test(variable.value) ||
-                                isValidWhatsAppUrl(
-                                  'whatsapp-chat',
-                                  variable.value,
-                                  false,
-                                  true,
-                                ))) ||
-                            'Selecciona una variable con un número o URL de WhatsApp válido.'
+                              isValidWhatsAppUrl('whatsapp-chat', variable.value, false, true)) ||
+                            'Selecciona una variable con una URL de WhatsApp y número válidos.'
                           );
                         },
                       }}

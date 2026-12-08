@@ -28,20 +28,25 @@ beforeAll(() => {
   if (!Element.prototype.getAnimations) Element.prototype.getAnimations = () => [];
 });
 
-test('selects a saved variable as the entire phone number', async () => {
-  mutateAsync.mockClear();
+test('does not offer a variable containing only a phone number', async () => {
   render(<LinkEditForm whatsapp />);
   await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
   await userEvent.click(screen.getByRole('combobox', { name: 'Variable de número' }));
-  await userEvent.click(await screen.findByRole('option', { name: 'telefono' }));
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Chat' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() =>
-    expect(mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ url: `https://api.whatsapp.com/send?phone=\${telefono}` }),
-      expect.anything(),
-    ),
-  );
+  expect(screen.queryByRole('option', { name: 'telefono' })).not.toBeInTheDocument();
+});
+
+test.each([
+  'https://evil.example/send?phone=51987654321',
+  'https://api.whatsapp.com/send?phone=invalid',
+  'https://api.whatsapp.com/send?phone=51987654321&phone=51912345678',
+])('does not offer an invalid WhatsApp URL variable', async value => {
+  state.variableValue = value;
+  const { unmount } = render(<LinkEditForm whatsapp />);
+  await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Variable de número' }));
+  expect(screen.queryByRole('option', { name: 'telefono' })).not.toBeInTheDocument();
+  unmount();
+  state.variableValue = '51987654321';
 });
 
 test('creates a chat using a full URL variable directly', async () => {

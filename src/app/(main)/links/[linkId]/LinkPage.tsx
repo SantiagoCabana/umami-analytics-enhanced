@@ -15,16 +15,18 @@ const excludedIds = ['path', 'fullPath', 'entry', 'exit', 'title', 'language', '
 export function LinkPage({
   linkId,
   showHeaderActions = true,
+  whatsapp = false,
 }: {
   linkId: string;
   showHeaderActions?: boolean;
+  whatsapp?: boolean;
 }) {
   return (
     <LinkProvider linkId={linkId}>
       <Grid width="100%" height="100%">
         <Column margin="2">
           <PageBody maxWidth="1680px" gap>
-            <LinkHeader showActions={showHeaderActions} />
+            <LinkHeader showActions={showHeaderActions} whatsapp={whatsapp} />
             <LinkControls linkId={linkId} />
             <LinkMetricsBar linkId={linkId} showChange={true} />
             <Panel>

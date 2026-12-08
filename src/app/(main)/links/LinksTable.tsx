@@ -45,7 +45,7 @@ export function LinksTable({
         className="items-center"
       >
         {({ id, name }: any) => {
-          return <Link href={renderUrl(`/links/${id}`)}>{name}</Link>;
+          return <Link href={renderUrl(`/${whatsapp ? 'whatsapp' : 'links'}/${id}`)}>{name}</Link>;
         }}
       </DataColumn>
       {whatsapp && (

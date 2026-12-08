@@ -43,6 +43,8 @@ model ApiKey {
   name       String    @db.VarChar(255)
   keyHash    String    @unique @map("key_hash") @db.VarChar(128)
   keyPrefix  String    @map("key_prefix") @db.VarChar(20)
+  isMcp      Boolean   @default(false) @map("is_mcp")
+  mcpSecret  String?   @map("mcp_secret") @db.VarChar(512)
   lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
   createdAt  DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
 

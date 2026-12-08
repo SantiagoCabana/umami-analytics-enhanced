@@ -1,8 +1,16 @@
 import { Column, Row, Text, Tooltip, TooltipTrigger } from '@umami/react-zen';
 import { IconLabel } from '@/components/common/IconLabel';
 import Link from '@/components/common/Link';
-import { useMessages, useNavigation } from '@/components/hooks';
-import { ArrowLeft, KeyRound, Settings2, ShieldCheck, UserCircle, Users } from '@/components/icons';
+import { useConfig, useMessages, useNavigation } from '@/components/hooks';
+import {
+  ArrowLeft,
+  KeyRound,
+  Plug,
+  Settings2,
+  ShieldCheck,
+  UserCircle,
+  Users,
+} from '@/components/icons';
 
 export function SettingsNav({
   isCollapsed,
@@ -13,6 +21,7 @@ export function SettingsNav({
 }) {
   const { t, labels } = useMessages();
   const { renderUrl, pathname } = useNavigation();
+  const { cloudMode, mcpEnabled } = useConfig();
 
   const items = [
     {
@@ -48,6 +57,9 @@ export function SettingsNav({
           path: renderUrl('/settings/api-keys'),
           icon: <KeyRound />,
         },
+        ...(!cloudMode && mcpEnabled
+          ? [{ id: 'mcp', label: 'MCP', path: renderUrl('/settings/mcp'), icon: <Plug /> }]
+          : []),
       ],
     },
   ];

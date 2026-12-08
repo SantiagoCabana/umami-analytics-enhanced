@@ -1,13 +1,23 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { getUserByUsername } from './user';
+import { getUserByUsername, updateUser } from './user';
 
-const { findUniqueMock } = vi.hoisted(() => ({
+const { findUniqueMock, findRole, update, deleteKeys, lock } = vi.hoisted(() => ({
   findUniqueMock: vi.fn(),
+  findRole: vi.fn(),
+  update: vi.fn(),
+  deleteKeys: vi.fn(),
+  lock: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
   default: {
     client: {
+      $transaction: (fn: (tx: any) => unknown) =>
+        fn({
+          $queryRaw: lock,
+          user: { findUniqueOrThrow: findRole, update },
+          apiKey: { deleteMany: deleteKeys },
+        }),
       user: {
         findUnique: findUniqueMock,
       },
@@ -56,5 +66,24 @@ describe('getUserByUsername', () => {
         twoFactorRequired: true,
       },
     });
+  });
+});
+
+describe('role changes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    findRole.mockResolvedValue({ role: 'user' });
+    update.mockResolvedValue({ id: 'user-1' });
+  });
+
+  test('revokes MCP keys on a role change in the same transaction', async () => {
+    await updateUser('user-1', { role: 'admin' });
+    expect(deleteKeys).toHaveBeenCalledWith({ where: { userId: 'user-1', isMcp: true } });
+    expect(deleteKeys.mock.invocationCallOrder[0]).toBeLessThan(update.mock.invocationCallOrder[0]);
+  });
+
+  test('keeps keys when the role is unchanged', async () => {
+    await updateUser('user-1', { role: 'user' });
+    expect(deleteKeys).not.toHaveBeenCalled();
   });
 });

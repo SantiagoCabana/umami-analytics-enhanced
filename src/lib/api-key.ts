@@ -11,6 +11,7 @@ export const API_KEY_LAST_USED_INTERVAL = 5 * 60 * 1000;
 export const API_KEY_BLOCKED_PATHS = [
   '/api/me/password',
   '/api/me/api-keys',
+  '/api/me/mcp-key',
   '/api/2fa',
   '/api/auth',
   '/api/users',

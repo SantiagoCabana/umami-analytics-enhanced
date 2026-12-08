@@ -26,7 +26,7 @@ export async function getApiKeyByHash(keyHash: string) {
 
 export async function getUserApiKeys(userId: string) {
   return prisma.client.apiKey.findMany({
-    where: { userId },
+    where: { userId, isMcp: false },
     select: {
       id: true,
       name: true,
@@ -40,7 +40,7 @@ export async function getUserApiKeys(userId: string) {
 
 export async function deleteApiKey(id: string, userId: string) {
   const { count } = await prisma.client.apiKey.deleteMany({
-    where: { id, userId },
+    where: { id, userId, isMcp: false },
   });
 
   return count;

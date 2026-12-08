@@ -24,6 +24,7 @@ import {
   LockKeyhole,
   LogOut,
   Moon,
+  Plug,
   Settings,
   Sun,
   SunMoon,
@@ -39,7 +40,7 @@ export interface UserButtonProps {
 
 export function UserButton({ showText = true, onClose }: UserButtonProps) {
   const { user } = useLoginQuery();
-  const { cloudMode } = useConfig();
+  const { cloudMode, mcpEnabled } = useConfig();
   const { t, labels } = useMessages();
   const { theme, setTheme } = useTheme();
   const { isMobile } = useMobile();
@@ -146,6 +147,16 @@ export function UserButton({ showText = true, onClose }: UserButtonProps) {
                 <Text>{t(labels.settings)}</Text>
               </Row>
             </MenuItem>
+            {!cloudMode && mcpEnabled && (
+              <MenuItem id="mcp" onAction={() => handleNavigate('/settings/mcp')}>
+                <Row alignItems="center" gap>
+                  <Icon>
+                    <Plug />
+                  </Icon>
+                  <Text>MCP</Text>
+                </Row>
+              </MenuItem>
+            )}
             <SubmenuTrigger>
               <MenuItem id="language" showSubMenuIcon>
                 <Row alignItems="center" gap>

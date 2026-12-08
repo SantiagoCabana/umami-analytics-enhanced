@@ -1,4 +1,4 @@
-import { Prisma } from '@/generated/prisma/client';
+import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { ROLES } from '@/lib/constants';
 import { getRandomChars } from '@/lib/generate';
 import { getLinkCacheKeys } from '@/lib/link-domains';
@@ -105,17 +105,24 @@ export async function createUser(data: {
 }
 
 export async function updateUser(userId: string, data: Prisma.UserUpdateInput) {
-  return prisma.client.user.update({
-    where: {
-      id: userId,
-    },
-    data,
-    select: {
-      id: true,
-      username: true,
-      role: true,
-      createdAt: true,
-    },
+  const client = (
+    '$primary' in prisma.client ? prisma.client.$primary() : prisma.client
+  ) as PrismaClient;
+  return client.$transaction(async tx => {
+    await tx.$queryRaw`SELECT user_id FROM "user" WHERE user_id = ${userId}::uuid FOR UPDATE`;
+    const current = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { role: true },
+    });
+    const role = typeof data.role === 'string' ? data.role : data.role?.set;
+    if (role !== undefined && role !== current.role) {
+      await tx.apiKey.deleteMany({ where: { userId, isMcp: true } });
+    }
+    return tx.user.update({
+      where: { id: userId },
+      data,
+      select: { id: true, username: true, role: true, createdAt: true },
+    });
   });
 }
 

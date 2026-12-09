@@ -1,6 +1,6 @@
 const TEAM_PREFIX_REGEX = /^\/teams\/[a-f0-9-]+(?=\/|$)/i;
 
-const scopedViews = ['/boards', '/websites', '/links', '/pixels'] as const;
+const scopedViews = ['/boards', '/websites', '/links', '/pixels', '/whatsapp'] as const;
 
 function getViewPath(pathname: string) {
   const normalizedPathname = pathname.replace(TEAM_PREFIX_REGEX, '') || '/';

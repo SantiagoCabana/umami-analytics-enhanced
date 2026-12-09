@@ -63,3 +63,21 @@ test('returns to the matching personal collection without a resource id', async 
   expect(removeItem).toHaveBeenCalledWith('umami.last-team');
   expect(getTestRouter().push).toHaveBeenCalledWith('/pixels');
 });
+
+test('stays in WhatsApp when switching to a team', async () => {
+  const { user } = render(<TeamsButton />, { route: '/whatsapp' });
+  screen.getByRole('button', { name: /admin/i }).focus();
+  await user.keyboard('{Enter}');
+  await user.keyboard('{ArrowDown}{Enter}');
+  expect(getTestRouter().push).toHaveBeenCalledWith(`/teams/${teamId}/whatsapp`);
+});
+
+test('stays in WhatsApp when returning to the personal account', async () => {
+  const { user } = render(<TeamsButton />, {
+    route: `/teams/${teamId}/whatsapp/03ce6a01-1f8a-417c-b841-a112600464bf`,
+  });
+  screen.getByRole('button', { name: /Team one/i }).focus();
+  await user.keyboard('{Enter}');
+  await user.keyboard('{Home}{Enter}');
+  expect(getTestRouter().push).toHaveBeenCalledWith('/whatsapp');
+});

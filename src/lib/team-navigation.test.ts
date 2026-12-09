@@ -7,6 +7,23 @@ const targetTeamId = 'db8013f5-29fc-48ed-8ec9-6a87b9487296';
 describe('getTeamNavigationPath', () => {
   test.each([
     ['/links', targetTeamId, `/teams/${targetTeamId}/links`],
+    ['/whatsapp', targetTeamId, `/teams/${targetTeamId}/whatsapp`],
+    [
+      '/whatsapp/03ce6a01-1f8a-417c-b841-a112600464bf',
+      targetTeamId,
+      `/teams/${targetTeamId}/whatsapp`,
+    ],
+    [`/teams/${sourceTeamId}/whatsapp`, undefined, '/whatsapp'],
+    [
+      `/teams/${sourceTeamId}/whatsapp/03ce6a01-1f8a-417c-b841-a112600464bf`,
+      targetTeamId,
+      `/teams/${targetTeamId}/whatsapp`,
+    ],
+    [
+      `/teams/${sourceTeamId}/whatsapp/03ce6a01-1f8a-417c-b841-a112600464bf`,
+      undefined,
+      '/whatsapp',
+    ],
     ['/links/03ce6a01-1f8a-417c-b841-a112600464bf', targetTeamId, `/teams/${targetTeamId}/links`],
     [`/teams/${sourceTeamId}/links/03ce6a01-1f8a-417c-b841-a112600464bf/edit`, undefined, '/links'],
     [

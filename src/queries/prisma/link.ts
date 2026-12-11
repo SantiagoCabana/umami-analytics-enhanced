@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { z } from 'zod';
 import { invalidateLinkCache } from '@/lib/link-cache';
 import prisma from '@/lib/prisma';
 import { sanitizeSortFilters } from '@/lib/sort';
@@ -52,6 +53,7 @@ export async function findLinkByDefaultDomain(slug: string) {
 }
 
 export async function getLink(linkId: string) {
+  if (!z.guid().safeParse(linkId).success) return null;
   return findLink({
     where: {
       id: linkId,

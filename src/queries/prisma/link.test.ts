@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { deleteLink, getTeamLinks, getUserLinks, updateLink } from './link';
+import { deleteLink, getLink, getTeamLinks, getUserLinks, updateLink } from './link';
 
 const {
   findUniqueMock,
@@ -78,6 +78,24 @@ vi.mock('@/lib/redis', () => ({
     },
   },
 }));
+
+test('rejects malformed link IDs before querying PostgreSQL', async () => {
+  findUniqueMock.mockClear();
+  expect(await getLink('variables')).toBeNull();
+  expect(await getLink('not-a-uuid')).toBeNull();
+  expect(findUniqueMock).not.toHaveBeenCalled();
+});
+
+test('looks up valid link IDs', async () => {
+  findUniqueMock.mockClear();
+  findUniqueMock.mockResolvedValue({ id: '3ba48f46-d24c-44d0-9276-79539c5f58a1' });
+  await getLink('3ba48f46-d24c-44d0-9276-79539c5f58a1');
+  expect(findUniqueMock).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { id: '3ba48f46-d24c-44d0-9276-79539c5f58a1' },
+    }),
+  );
+});
 
 describe('link cache invalidation', () => {
   beforeEach(() => {

@@ -14,6 +14,7 @@ const USER_SORT_FIELDS = ['username', 'role', 'createdAt'] as const;
 export interface GetUserOptions {
   includePassword?: boolean;
   showDeleted?: boolean;
+  primary?: boolean;
 }
 
 export interface UserSummary {
@@ -28,9 +29,12 @@ export interface UserSummary {
 }
 
 async function findUser(criteria: Prisma.UserFindUniqueArgs, options: GetUserOptions = {}) {
-  const { includePassword = false, showDeleted = false } = options;
+  const { includePassword = false, showDeleted = false, primary = false } = options;
+  const client = (
+    primary && '$primary' in prisma.client ? prisma.client.$primary() : prisma.client
+  ) as PrismaClient;
 
-  return prisma.client.user.findUnique({
+  return client.user.findUnique({
     ...criteria,
     where: {
       ...criteria.where,
@@ -110,14 +114,6 @@ export async function updateUser(userId: string, data: Prisma.UserUpdateInput) {
   ) as PrismaClient;
   return client.$transaction(async tx => {
     await tx.$queryRaw`SELECT user_id FROM "user" WHERE user_id = ${userId}::uuid FOR UPDATE`;
-    const current = await tx.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { role: true },
-    });
-    const role = typeof data.role === 'string' ? data.role : data.role?.set;
-    if (role !== undefined && role !== current.role) {
-      await tx.apiKey.deleteMany({ where: { userId, isMcp: true } });
-    }
     return tx.user.update({
       where: { id: userId },
       data,

@@ -16,6 +16,15 @@ describe('MCP dispatch table', () => {
     expect(matchDispatchRoute('DELETE', '/api/websites/abc')).toBeNull();
   });
 
+  test('exposes link creation and updates without exposing deletion or admin routes', () => {
+    expect(matchDispatchRoute('GET', '/api/links')).not.toBeNull();
+    expect(matchDispatchRoute('GET', '/api/teams/abc/links')?.params).toEqual({ teamId: 'abc' });
+    expect(matchDispatchRoute('POST', '/api/links')).not.toBeNull();
+    expect(matchDispatchRoute('POST', '/api/links/abc')?.params).toEqual({ linkId: 'abc' });
+    expect(matchDispatchRoute('DELETE', '/api/links/abc')).toBeNull();
+    expect(matchDispatchRoute('POST', '/api/admin/link-variables')).toBeNull();
+  });
+
   test('exposes saved definitions and performance as GET only', () => {
     expect(matchDispatchRoute('GET', '/api/websites/abc/funnels/def/stats')?.params).toEqual({
       websiteId: 'abc',

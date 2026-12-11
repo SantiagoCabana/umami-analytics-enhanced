@@ -76,10 +76,10 @@ describe('role changes', () => {
     update.mockResolvedValue({ id: 'user-1' });
   });
 
-  test('revokes MCP keys on a role change in the same transaction', async () => {
+  test('keeps MCP keys on a role change', async () => {
     await updateUser('user-1', { role: 'admin' });
-    expect(deleteKeys).toHaveBeenCalledWith({ where: { userId: 'user-1', isMcp: true } });
-    expect(deleteKeys.mock.invocationCallOrder[0]).toBeLessThan(update.mock.invocationCallOrder[0]);
+    expect(deleteKeys).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: { role: 'admin' } }));
   });
 
   test('keeps keys when the role is unchanged', async () => {

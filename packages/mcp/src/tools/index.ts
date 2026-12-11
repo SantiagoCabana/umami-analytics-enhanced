@@ -5,6 +5,7 @@ import { getEventProperties } from './event-properties';
 import { getEventSeries, getEventStats } from './event-stats';
 import { getEvents } from './events';
 import { listFunnels } from './funnels';
+import { createLink, listLinks, updateLink } from './links';
 import { getGoals } from './goals';
 import { getWebsiteMetrics } from './metrics';
 import { getPerformance } from './performance';
@@ -49,7 +50,13 @@ export const reportTools: AnyToolDefinition[] = [
   getPerformance,
 ];
 
-export const allTools: AnyToolDefinition[] = [...coreTools, ...reportTools];
+export const allTools: AnyToolDefinition[] = [
+  ...coreTools,
+  ...reportTools,
+  listLinks,
+  createLink,
+  updateLink,
+];
 
 export {
   getAnnotations,

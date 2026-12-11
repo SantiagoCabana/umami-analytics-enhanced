@@ -115,8 +115,7 @@ export function McpSettingsPage() {
                 permisos de tu cuenta.
               </p>
               <p className="mt-2">
-                Si cambia tu rol, este enlace se invalida. Vuelve a esta página para obtener uno
-                nuevo y actualízalo en tu cliente.
+                Si cambia tu rol, tu enlace permanece igual y se aplican tus permisos actuales.
               </p>
               <p className="mt-2 break-all">
                 También puedes usar {endpoint || '/mcp'} con una clave API y la cabecera

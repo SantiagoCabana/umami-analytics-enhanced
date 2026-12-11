@@ -423,7 +423,7 @@ describe('createUmamiMcpServer', () => {
     await harness.server.close();
   });
 
-  test('registers the expected read-only tools', async () => {
+  test('registers the expected tools with correct write annotations', async () => {
     const { tools } = await harness.client.listTools();
     const names = tools.map(tool => tool.name).sort();
 
@@ -452,11 +452,16 @@ describe('createUmamiMcpServer', () => {
         'run_retention',
         'run_attribution',
         'get_revenue',
+        'list_links',
+        'create_link',
+        'update_link',
       ].sort(),
     );
 
     for (const tool of tools) {
-      expect(tool.annotations?.readOnlyHint).toBe(true);
+      expect(tool.annotations?.readOnlyHint).toBe(
+        !['create_link', 'update_link'].includes(tool.name),
+      );
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.description?.length ?? 0).toBeGreaterThan(40);
     }
@@ -476,6 +481,46 @@ describe('createUmamiMcpServer', () => {
     expect(
       (harness.calls[0].init?.headers as Record<string, string> | undefined)?.authorization,
     ).toBe('Bearer secret-token');
+  });
+
+  test('write tools send WhatsApp data and report authorization failures', async () => {
+    const local = createHarness((url, init) => {
+      if (url.pathname === '/api/links' && init?.method === 'POST') {
+        return { body: { id: WEBSITE_ID } };
+      }
+      return {
+        status: 401,
+        body: { error: { message: 'Unauthorized', code: 'unauthorized', status: 401 } },
+      };
+    });
+    await connect(local);
+    try {
+      const created = await local.client.callTool({
+        name: 'create_link',
+        arguments: {
+          name: 'Chat',
+          slug: 'chat1234',
+          url: '${contacto}&text=Hola',
+          type: 'whatsapp-chat',
+        },
+      });
+      expect(created.isError).toBeFalsy();
+      expect(JSON.parse(String(local.calls[0].init?.body))).toMatchObject({
+        type: 'whatsapp-chat',
+        url: '${contacto}&text=Hola',
+      });
+      expect((local.calls[0].init?.headers as Record<string, string>).authorization).toBe(
+        'Bearer secret-token',
+      );
+      const denied = await local.client.callTool({
+        name: 'update_link',
+        arguments: { linkId: WEBSITE_ID, name: 'Denied' },
+      });
+      expect(denied.isError).toBe(true);
+    } finally {
+      await local.client.close();
+      await local.server.close();
+    }
   });
 
   test('get_website_stats converts ISO dates to timestamps and summarizes both periods', async () => {

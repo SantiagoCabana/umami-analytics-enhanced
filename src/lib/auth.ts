@@ -50,7 +50,7 @@ export async function checkApiKeyAuth(request: Request, token: string) {
     return null;
   }
 
-  const user: any = await getUser(apiKey.userId);
+  const user: any = await getUser(apiKey.userId, { primary: true });
 
   if (!user?.id) {
     log('API key user not found');

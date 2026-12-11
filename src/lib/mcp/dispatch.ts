@@ -16,6 +16,18 @@ export interface DispatchRoute {
  * Anything not listed here is unreachable from MCP.
  */
 export const MCP_DISPATCH_ROUTES: readonly DispatchRoute[] = [
+  { method: 'GET', path: '/api/links', load: () => import('@/app/api/links/route') },
+  { method: 'POST', path: '/api/links', load: () => import('@/app/api/links/route') },
+  {
+    method: 'POST',
+    path: '/api/links/{linkId}',
+    load: () => import('@/app/api/links/[linkId]/route'),
+  },
+  {
+    method: 'GET',
+    path: '/api/teams/{teamId}/links',
+    load: () => import('@/app/api/teams/[teamId]/links/route'),
+  },
   { method: 'GET', path: '/api/me', load: () => import('@/app/api/me/route') },
   { method: 'GET', path: '/api/websites', load: () => import('@/app/api/websites/route') },
   {

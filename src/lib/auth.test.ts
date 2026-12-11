@@ -152,6 +152,19 @@ describe('checkAuth api keys', () => {
     expect(parseSecureTokenMock).not.toHaveBeenCalled();
   });
 
+  test('reads the current role for every request using the same key', async () => {
+    mockApiKey();
+    mockUser({ role: 'admin' });
+    const before: any = await checkAuth(apiKeyRequest());
+    mockUser({ role: 'view-only' });
+    const after: any = await checkAuth(apiKeyRequest());
+    expect(before.user.isAdmin).toBe(true);
+    expect(after.user.isAdmin).toBe(false);
+    expect(after.user.role).toBe('view-only');
+    expect(getUserMock).toHaveBeenCalledTimes(2);
+    expect(getUserMock).toHaveBeenLastCalledWith('user-1', { primary: true });
+  });
+
   test('rejects an unknown api key', async () => {
     getApiKeyByHashMock.mockResolvedValue(null);
 

@@ -33,7 +33,12 @@ export function WebsiteExpandedView({
           }}
         </MobileMenuButton>
       </Row>
-      <Grid columns={{ base: '1fr', md: 'auto 1fr' }} gap="6" overflow="hidden">
+      <Grid
+        columns={{ base: '1fr', md: 'auto 1fr' }}
+        gap="6"
+        overflow="hidden"
+        className="min-h-0 flex-1"
+      >
         <Column
           id="metrics-expanded-menu"
           display={{ base: 'none', md: 'flex' }}
@@ -48,7 +53,7 @@ export function WebsiteExpandedView({
             <WebsiteExpandedMenu excludedIds={excludedIds} />
           </OverlayScrollArea>
         </Column>
-        <Column id="metrics-expanded-table" overflow="hidden">
+        <Column id="metrics-expanded-table" overflow="hidden" className="min-h-0">
           <MetricsExpandedTable title={title} type={view} websiteId={websiteId} onClose={onClose} />
         </Column>
       </Grid>

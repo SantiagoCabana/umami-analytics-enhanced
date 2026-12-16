@@ -9,7 +9,7 @@ import styles from './DataTable.module.css';
 export function DataTable({
   scrollMode = 'viewport',
   ...props
-}: DataTableProps & { scrollMode?: 'viewport' | 'page' }) {
+}: DataTableProps & { scrollMode?: 'viewport' | 'page' | 'fill' }) {
   return (
     <TableViewport scrollMode={scrollMode} displayMode={props.displayMode}>
       <ZenDataTable {...props} />
@@ -23,7 +23,7 @@ export function TableViewport({
   displayMode,
 }: {
   children: ReactNode;
-  scrollMode?: 'viewport' | 'page';
+  scrollMode?: 'viewport' | 'page' | 'fill';
   displayMode?: DataTableProps['displayMode'];
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -32,7 +32,7 @@ export function TableViewport({
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    if (scrollMode === 'page') {
+    if (scrollMode !== 'viewport') {
       element.style.height = '';
       element.style.maxHeight = '';
       return;
@@ -71,13 +71,8 @@ export function TableViewport({
           }
         }
         if (parent.getAttribute('role') === 'dialog') {
-          // The expanded metrics dialog has a fixed height; other dialogs resize with content.
-          bottom = Math.min(
-            bottom,
-            element.closest('#metrics-expanded-table')
-              ? parent.getBoundingClientRect().bottom
-              : element.getBoundingClientRect().top + viewportHeight * 0.55,
-          );
+          // Content-sized dialogs cannot use their current bottom without a resize feedback loop.
+          bottom = Math.min(bottom, element.getBoundingClientRect().top + viewportHeight * 0.55);
           break;
         }
         if (/(auto|scroll)/.test(style.overflowY)) {
@@ -121,7 +116,9 @@ export function TableViewport({
   return (
     <div
       ref={ref}
-      className={scrollMode === 'page' ? styles.page : styles.viewport}
+      className={
+        scrollMode === 'page' ? styles.page : scrollMode === 'fill' ? styles.fill : styles.viewport
+      }
       role="region"
       aria-label={t(labels.table)}
       tabIndex={0}

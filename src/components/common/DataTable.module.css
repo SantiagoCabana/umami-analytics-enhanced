@@ -1,5 +1,6 @@
 .viewport,
-.page {
+.page,
+.fill {
   width: 100%;
   min-width: 0;
   min-height: 0;
@@ -11,13 +12,19 @@
   max-height: 65dvh;
 }
 
+.fill {
+  flex: 1 1 0;
+}
+
 .viewport:focus-visible,
-.page:focus-visible {
+.page:focus-visible,
+.fill:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
-.viewport [data-slot="table-header"] {
+.viewport [data-slot="table-header"],
+.fill [data-slot="table-header"] {
   position: sticky;
   top: 0;
   z-index: 2;

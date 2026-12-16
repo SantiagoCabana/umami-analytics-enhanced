@@ -55,7 +55,7 @@ export function MetricsExpandedTable({
 
   return (
     <>
-      <Row alignItems="center" paddingBottom="3">
+      <Row alignItems="center" paddingBottom="3" className="shrink-0">
         {allowSearch && (
           <SearchField
             value={search}
@@ -84,9 +84,9 @@ export function MetricsExpandedTable({
         height="100%"
         loadingIcon="spinner"
       >
-        <Column paddingRight="3">
+        <Column paddingRight="3" className="min-h-0 flex-1">
           {pageItems && (
-            <DataTable data={pageItems}>
+            <DataTable data={pageItems} scrollMode="fill">
               <DataColumn id="label" label={title} width="minmax(200px, 2fr)" align="start">
                 {row => (
                   <Row overflow="hidden">
@@ -135,7 +135,7 @@ export function MetricsExpandedTable({
         </Column>
       </LoadingPanel>
       {items && items.length > 0 && (
-        <Row paddingTop="3">
+        <Row paddingTop="3" className="shrink-0">
           <Pager
             page={page}
             pageSize={DEFAULT_PAGE_SIZE}

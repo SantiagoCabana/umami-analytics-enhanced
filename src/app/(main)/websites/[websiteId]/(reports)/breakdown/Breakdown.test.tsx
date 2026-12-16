@@ -31,6 +31,15 @@ test('renders a bounded page of results and keeps paging outside the table', asy
     />,
   );
   const table = screen.getByRole('table');
+  const columns =
+    'minmax(240px, 2fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(160px, 1fr) minmax(160px, 1fr)';
+  expect(within(table).getAllByRole('row')[1].style.gridTemplateColumns).toBe(columns);
+  expect(
+    within(table)
+      .getByRole('columnheader', { name: 'Path' })
+      .closest('thead')
+      ?.style.getPropertyValue('--grid-cols'),
+  ).toBe(columns);
   expect(within(table).getAllByRole('row')).toHaveLength(51);
   expect(screen.getByText('/example-0')).toBeInTheDocument();
   expect(screen.queryByText('/example-50')).not.toBeInTheDocument();

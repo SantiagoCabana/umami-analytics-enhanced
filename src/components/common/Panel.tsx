@@ -18,6 +18,9 @@ export interface PanelProps extends ColumnProps {
   description?: string;
   allowFullscreen?: boolean;
   toolbar?: ReactNode;
+  fullscreen?: boolean;
+  onFullscreenChange?: (fullscreen: boolean) => void;
+  hideFullscreenButton?: boolean;
 }
 
 const fullscreenStyles = {
@@ -35,6 +38,9 @@ export function Panel({
   description,
   allowFullscreen,
   toolbar,
+  fullscreen,
+  onFullscreenChange,
+  hideFullscreenButton,
   style,
   children,
   height,
@@ -42,10 +48,12 @@ export function Panel({
   ...props
 }: PanelProps) {
   const { t, labels } = useMessages();
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [internalFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreen = fullscreen ?? internalFullscreen;
 
   const handleFullscreen = () => {
-    setIsFullscreen(!isFullscreen);
+    if (onFullscreenChange) onFullscreenChange(!isFullscreen);
+    else setIsFullscreen(!isFullscreen);
   };
 
   return (
@@ -62,12 +70,17 @@ export function Panel({
     >
       {title && <Heading>{title}</Heading>}
       {description && <Text color="muted">{description}</Text>}
-      {(allowFullscreen || toolbar) && (
+      {((allowFullscreen && (!hideFullscreenButton || isFullscreen)) || toolbar) && (
         <Row justifyContent="flex-end" alignItems="center" gap>
           {toolbar}
           {allowFullscreen &&
             (isFullscreen ? (
-              <Button size="sm" variant="quiet" onPress={handleFullscreen}>
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label={t(labels.close)}
+                onPress={handleFullscreen}
+              >
                 <Icon>
                   <X />
                 </Icon>

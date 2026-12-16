@@ -37,7 +37,7 @@ export function ExpandedViewModal({
           style={{
             maxWidth: 1320,
             width: '100vw',
-            height: isMobile ? '100dvh' : undefined,
+            height: isMobile ? '100dvh' : 'calc(100dvh - 40px)',
             maxHeight: isMobile ? undefined : 'calc(100dvh - 40px)',
             overflow: 'hidden',
           }}

@@ -119,3 +119,40 @@ test('page scroll mode removes viewport sizing when switched', () => {
   expect(region.style.height).toBe('');
   expect(region.style.maxHeight).toBe('');
 });
+
+test('uses the fixed expanded metrics dialog height while reserving the pager', () => {
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      const dialog = this.getAttribute('role') === 'dialog';
+      const pager = this.hasAttribute('data-pager');
+      const top = dialog ? 20 : pager ? 700 : 100;
+      const bottom = dialog ? 740 : pager ? 740 : 700;
+      return {
+        top,
+        bottom,
+        left: 0,
+        right: 800,
+        width: 800,
+        height: bottom - top,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      };
+    });
+  try {
+    render(
+      <div role="dialog">
+        <div id="metrics-expanded-table">
+          <DataTable data={[{ id: 'one', name: 'Campaign' }]}>
+            <DataColumn id="name" label="Name" />
+          </DataTable>
+          <div data-pager>Pager</div>
+        </div>
+      </div>,
+    );
+    expect(screen.getByRole('region', { name: 'Table' }).style.height).toBe('600px');
+  } finally {
+    rect.mockRestore();
+  }
+});

@@ -71,9 +71,13 @@ export function TableViewport({
           }
         }
         if (parent.getAttribute('role') === 'dialog') {
-          // Dialogs are centered and resize with their content. Using their current
-          // bottom here would create a resize/shrink feedback loop.
-          bottom = Math.min(bottom, element.getBoundingClientRect().top + viewportHeight * 0.55);
+          // The expanded metrics dialog has a fixed height; other dialogs resize with content.
+          bottom = Math.min(
+            bottom,
+            element.closest('#metrics-expanded-table')
+              ? parent.getBoundingClientRect().bottom
+              : element.getBoundingClientRect().top + viewportHeight * 0.55,
+          );
           break;
         }
         if (/(auto|scroll)/.test(style.overflowY)) {

@@ -1,6 +1,5 @@
 /*
- * Sized to its content up to the max height. The dialog's inner wrapper must be allowed
- * to shrink, so that past the max height the menu and table scroll instead of clipping.
+ * Allow the inner wrapper to shrink so the menu and table scroll instead of clipping.
  */
 .dialog {
   display: flex;

@@ -40,7 +40,7 @@ export function EventsTable(props: DataTableProps) {
 
   return (
     <DataTable {...props}>
-      <DataColumn id="event" label={t(labels.event)} width="2fr">
+      <DataColumn id="event" label={t(labels.event)} width="minmax(260px, 2fr)">
         {(row: any) => {
           return (
             <Row alignItems="center" gap="2" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -75,7 +75,7 @@ export function EventsTable(props: DataTableProps) {
           );
         }}
       </DataColumn>
-      <DataColumn id="location" label={t(labels.location)}>
+      <DataColumn id="location" label={t(labels.location)} width="minmax(220px, 1fr)">
         {(row: any) => (
           <TypeIcon type="country" value={row.country}>
             {row.city ? `${row.city}, ` : ''} {formatValue(row.country, 'country')}
@@ -96,7 +96,7 @@ export function EventsTable(props: DataTableProps) {
           </TypeIcon>
         )}
       </DataColumn>
-      <DataColumn id="created" width="140px" label={t(labels.created)}>
+      <DataColumn id="created" width="minmax(180px, 1fr)" label={t(labels.created)}>
         {(row: any) => <DateDistance date={new Date(row.createdAt)} />}
       </DataColumn>
     </DataTable>

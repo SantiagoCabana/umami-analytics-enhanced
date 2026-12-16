@@ -49,7 +49,7 @@ export function ReplaysTable({ websiteId, ...props }: DataTableProps & { website
         {(row: any) => formatDuration(row.duration || 0)}
       </DataColumn>
       <DataColumn id="eventCount" label={t(labels.actions)} width="80px" />
-      <DataColumn id="location" label={t(labels.location)}>
+      <DataColumn id="location" label={t(labels.location)} width="minmax(220px, 2fr)">
         {(row: any) => (
           <TypeIcon type="country" value={row.country}>
             {row.city ? `${row.city}, ` : ''}
@@ -57,28 +57,28 @@ export function ReplaysTable({ websiteId, ...props }: DataTableProps & { website
           </TypeIcon>
         )}
       </DataColumn>
-      <DataColumn id="browser" label={t(labels.browser)} width="140px">
+      <DataColumn id="browser" label={t(labels.browser)} width="minmax(140px, 1fr)">
         {(row: any) => (
           <TypeIcon type="browser" value={row.browser}>
             {formatValue(row.browser, 'browser')}
           </TypeIcon>
         )}
       </DataColumn>
-      <DataColumn id="os" label={t(labels.os)} width="140px">
+      <DataColumn id="os" label={t(labels.os)} width="minmax(140px, 1fr)">
         {(row: any) => (
           <TypeIcon type="os" value={row.os}>
             {formatValue(row.os, 'os')}
           </TypeIcon>
         )}
       </DataColumn>
-      <DataColumn id="device" label={t(labels.device)} width="140px">
+      <DataColumn id="device" label={t(labels.device)} width="minmax(140px, 1fr)">
         {(row: any) => (
           <TypeIcon type="device" value={row.device}>
             {formatValue(row.device, 'device')}
           </TypeIcon>
         )}
       </DataColumn>
-      <DataColumn id="createdAt" label={t(labels.recorded)} width="160px">
+      <DataColumn id="createdAt" label={t(labels.recorded)} width="minmax(180px, 1fr)">
         {(row: any) => <DateDistance date={new Date(row.createdAt)} />}
       </DataColumn>
     </DataTable>

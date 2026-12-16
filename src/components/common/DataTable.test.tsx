@@ -3,6 +3,35 @@ import { expect, test, vi } from 'vitest';
 import { render, screen } from '@/test/render';
 import { DataTable } from './DataTable';
 
+test('uses content-independent widths for proportional columns', () => {
+  render(
+    <DataTable data={[{ id: 'one', name: 'A very long value', count: 5 }]}>
+      <DataColumn id="name" label="Name" />
+      <DataColumn id="count" label="Count" width="2fr" />
+      <DataColumn id="action" label="Action" width="80px" />
+    </DataTable>,
+  );
+  const columns = 'minmax(140px, 1fr) minmax(140px, 2fr) 80px';
+  expect(
+    screen
+      .getByRole('columnheader', { name: 'Name' })
+      .closest('thead')
+      ?.style.getPropertyValue('--grid-cols'),
+  ).toBe(columns);
+  expect(screen.getAllByRole('row')[1].style.gridTemplateColumns).toBe(columns);
+});
+
+test('preserves explicit minimums and conditional columns', () => {
+  render(
+    <DataTable data={[{ id: 'one', name: 'Campaign', visits: 5 }]}>
+      <DataColumn id="name" label="Name" width="minmax(220px, 2fr)" />
+      {false && <DataColumn id="hidden" label="Hidden" />}
+      {[<DataColumn key="visits" id="visits" label="Visits" width="100px" />]}
+    </DataTable>,
+  );
+  expect(screen.getAllByRole('row')[1].style.gridTemplateColumns).toBe('minmax(220px, 2fr) 100px');
+});
+
 test('reserves pager margins as well as its height', () => {
   const rect = vi
     .spyOn(HTMLElement.prototype, 'getBoundingClientRect')

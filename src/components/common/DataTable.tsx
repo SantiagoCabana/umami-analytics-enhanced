@@ -1,18 +1,34 @@
 'use client';
 
 import { type DataTableProps, DataTable as ZenDataTable } from '@umami/react-zen';
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { useMessages } from '@/components/hooks';
 import styles from './DataTable.module.css';
 
 /** One scroll owner per table, including standalone reports and dialogs. */
 export function DataTable({
   scrollMode = 'viewport',
+  children,
   ...props
 }: DataTableProps & { scrollMode?: 'viewport' | 'page' | 'fill' }) {
   return (
     <TableViewport scrollMode={scrollMode} displayMode={props.displayMode}>
-      <ZenDataTable {...props} />
+      <ZenDataTable {...props}>
+        {Children.map(children, child => {
+          if (!isValidElement<{ width?: string }>(child)) return child;
+          const width = child.props.width || '1fr';
+          return /^\d*\.?\d+fr$/.test(width)
+            ? cloneElement(child, { width: `minmax(140px, ${width})` })
+            : child;
+        })}
+      </ZenDataTable>
     </TableViewport>
   );
 }

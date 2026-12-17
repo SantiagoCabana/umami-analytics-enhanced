@@ -60,11 +60,14 @@ export async function POST(
       return badRequest({ message: 'Website not found.' });
     }
 
+    const currentConfig = currentWebsite.replayConfig;
     const nextReplayConfig = getRecorderConfig(
       replayConfig === null
         ? {}
         : {
-            ...getRecorderConfig(currentWebsite.replayConfig),
+            ...(currentConfig && typeof currentConfig === 'object' && !Array.isArray(currentConfig)
+              ? currentConfig
+              : {}),
             ...(replayConfig ?? {}),
           },
     );

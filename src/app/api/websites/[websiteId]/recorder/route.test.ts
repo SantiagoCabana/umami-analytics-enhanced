@@ -39,4 +39,42 @@ describe('recorder config route CORS', () => {
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(response.headers.get('Cache-Control')).toContain('max-age=60');
   });
+
+  test('defaults automatic activity off and retains the configured duration', async () => {
+    getWebsiteMock.mockResolvedValue({
+      recorderEnabled: true,
+      replayConfig: { maxDuration: 600000 },
+    } as any);
+    const response = await GET(new Request('http://localhost/api/websites/test/recorder'), {
+      params: Promise.resolve({ websiteId: '11111111-1111-4111-8111-111111111111' }),
+    });
+    expect(await response.json()).toMatchObject({ autoActivity: false, maxDuration: 600000 });
+  });
+
+  test('preserves the configured fragment duration with automatic activity', async () => {
+    getWebsiteMock.mockResolvedValue({
+      recorderEnabled: true,
+      replayConfig: { autoActivity: true, maxDuration: 600000 },
+    } as any);
+    const response = await GET(new Request('http://localhost/api/websites/test/recorder'), {
+      params: Promise.resolve({ websiteId: '11111111-1111-4111-8111-111111111111' }),
+    });
+    expect(await response.json()).toMatchObject({ autoActivity: true, maxDuration: 600000 });
+  });
+
+  test('limits previously stored automatic durations without changing legacy durations', async () => {
+    for (const [autoActivity, maxDuration] of [
+      [true, 1200000],
+      [false, 1800000],
+    ] as const) {
+      getWebsiteMock.mockResolvedValue({
+        recorderEnabled: true,
+        replayConfig: { autoActivity, maxDuration: 1800000 },
+      } as any);
+      const response = await GET(new Request('http://localhost/api/websites/test/recorder'), {
+        params: Promise.resolve({ websiteId: '11111111-1111-4111-8111-111111111111' }),
+      });
+      expect(await response.json()).toMatchObject({ autoActivity, maxDuration });
+    }
+  });
 });

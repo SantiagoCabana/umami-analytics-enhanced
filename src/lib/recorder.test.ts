@@ -14,6 +14,9 @@ describe('getRecorderConfig', () => {
       replayEnabled: true,
     });
     expect(getRecorderConfig({ replayEnabled: 'true' })).toEqual({});
+    expect(getRecorderConfig({ autoActivity: true })).toEqual({ autoActivity: true });
+    expect(getRecorderConfig({ autoActivity: false })).toEqual({});
+    expect(getRecorderConfig({ autoActivity: 'true' })).toEqual({});
   });
 
   test('keeps numeric sample rates', () => {
@@ -36,6 +39,18 @@ describe('getRecorderConfig', () => {
     expect(getRecorderConfig({ maxDuration: NaN })).toEqual({});
   });
 
+  test('limits duration only when automatic activity is enabled', () => {
+    expect(getRecorderConfig({ autoActivity: true, maxDuration: 1800000 })).toEqual({
+      autoActivity: true,
+      maxDuration: 1200000,
+    });
+    expect(getRecorderConfig({ autoActivity: true, maxDuration: 600000 }).maxDuration).toBe(600000);
+    expect(getRecorderConfig({ maxDuration: 1800000 }).maxDuration).toBe(1800000);
+    expect(getRecorderConfig({ autoActivity: false, maxDuration: 1800000 }).maxDuration).toBe(
+      1800000,
+    );
+  });
+
   test('keeps a string blockSelector', () => {
     expect(getRecorderConfig({ blockSelector: '.hidden' })).toEqual({ blockSelector: '.hidden' });
     expect(getRecorderConfig({ blockSelector: 5 })).toEqual({});
@@ -52,5 +67,6 @@ describe('getRecorderEnabled', () => {
     expect(getRecorderEnabled({})).toBe(false);
     expect(getRecorderEnabled(null)).toBe(false);
     expect(getRecorderEnabled({ sampleRate: 1 })).toBe(false);
+    expect(getRecorderEnabled({ autoActivity: true })).toBe(false);
   });
 });

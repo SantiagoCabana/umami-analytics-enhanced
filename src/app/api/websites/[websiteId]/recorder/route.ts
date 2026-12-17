@@ -35,6 +35,7 @@ export async function GET(
     {
       enabled: true,
       replayEnabled: config.replayEnabled === true,
+      autoActivity: config.autoActivity === true,
       heatmapEnabled: config.heatmapEnabled === true,
       sampleRate: config.sampleRate ?? 0.15,
       heatmapSampleRate: config.heatmapSampleRate ?? 0.15,

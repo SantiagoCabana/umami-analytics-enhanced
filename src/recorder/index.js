@@ -1,4 +1,5 @@
 import { addCustomEvent, record } from 'rrweb';
+import { createActivityCapture } from './activity-capture';
 
 (window => {
   const { document } = window;
@@ -53,6 +54,9 @@ import { addCustomEvent, record } from 'rrweb';
   let maskLevel = 'moderate';
   let maxDuration = 300000;
   let blockSelector = '';
+  let autoActivity = false;
+  let activityCapture = null;
+  let pausedOnPagehide = false;
 
   let replayBuffer = [];
   let heatmapBuffer = [];
@@ -84,7 +88,12 @@ import { addCustomEvent, record } from 'rrweb';
   };
 
   const getReplayPayloadSize = (events, timestamp) =>
-    getPayloadSize(getPayloadBody('record', { events, timestamp }));
+    getPayloadSize(
+      getPayloadBody('record', {
+        events,
+        timestamp,
+      }),
+    );
 
   const isReplayPayloadTooLarge = (events, timestamp) =>
     getReplayPayloadSize(events, timestamp) > REPLAY_MAX_PAYLOAD_SIZE;
@@ -307,18 +316,17 @@ import { addCustomEvent, record } from 'rrweb';
     scheduleHeatmapFlush();
   };
 
-  const stopReplay = () => {
+  const stopReplay = (useKeepalive = false) => {
     if (replayStopped) return;
 
     replayStopped = true;
 
     if (replayFlushTimer) clearInterval(replayFlushTimer);
-    flushReplay();
-
     if (replayStopFn) {
       replayStopFn();
       replayStopFn = null;
     }
+    flushReplay(useKeepalive);
   };
 
   const getMaskConfig = level => {
@@ -452,7 +460,7 @@ import { addCustomEvent, record } from 'rrweb';
       emit(event) {
         if (replayStopped) return;
 
-        if (Date.now() - replayStartTime > maxDuration) {
+        if (!autoActivity && Date.now() - replayStartTime > maxDuration) {
           stopReplay();
           return;
         }
@@ -667,7 +675,41 @@ import { addCustomEvent, record } from 'rrweb';
     }
 
     if (shouldRecordReplay) {
-      beginReplayCapture();
+      if (autoActivity) {
+        activityCapture = createActivityCapture({
+          maxDuration,
+          idleDuration: 4 * 60 * 1000,
+          now: () => Date.now(),
+          setTimer: setTimeout,
+          clearTimer: clearTimeout,
+          start: () => {
+            replayStopped = false;
+            beginReplayCapture();
+          },
+          stop: end => {
+            stopReplay(end.reason === 'pagehide');
+          },
+        });
+        activityCapture.start();
+        const onActivity = event => {
+          if (!event.isTrusted || document.visibilityState === 'hidden') return;
+          if (event.type === 'pointermove' && event.movementX === 0 && event.movementY === 0)
+            return;
+          if (pausedOnPagehide) {
+            pausedOnPagehide = false;
+            activityCapture.start();
+          }
+          activityCapture.activity();
+        };
+        for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+          document.addEventListener(type, onActivity, { capture: true, passive: true });
+        }
+        window.addEventListener('pageshow', event => {
+          if (event.persisted && !pausedOnPagehide) activityCapture.start();
+        });
+      } else {
+        beginReplayCapture();
+      }
     }
 
     if (!shouldRecordHeatmap && !shouldRecordReplay) {
@@ -677,11 +719,16 @@ import { addCustomEvent, record } from 'rrweb';
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         flushReplay(true);
+      } else {
+        activityCapture?.check();
       }
     });
 
     window.addEventListener('pagehide', () => {
-      flushReplay(true);
+      if (activityCapture) {
+        pausedOnPagehide = replayStopped;
+        activityCapture.stop('pagehide');
+      } else flushReplay(true);
     });
 
     window.addEventListener('beforeunload', () => {
@@ -701,11 +748,12 @@ import { addCustomEvent, record } from 'rrweb';
 
       replayEnabled = data.replayEnabled === true;
       heatmapEnabled = data.heatmapEnabled === true;
+      autoActivity = data.autoActivity === true;
 
       if (typeof data.sampleRate === 'number') sampleRate = data.sampleRate;
       if (typeof data.heatmapSampleRate === 'number') heatmapSampleRate = data.heatmapSampleRate;
       if (typeof data.maskLevel === 'string') maskLevel = data.maskLevel;
-      if (typeof data.maxDuration === 'number') maxDuration = data.maxDuration;
+      if (Number.isFinite(data.maxDuration) && data.maxDuration > 0) maxDuration = data.maxDuration;
       if (typeof data.blockSelector === 'string') blockSelector = data.blockSelector;
     } catch {
       return;
@@ -718,8 +766,10 @@ import { addCustomEvent, record } from 'rrweb';
     if (document.readyState === 'complete') {
       waitForSession(startCaptures);
     } else {
+      let waiting = false;
       document.addEventListener('readystatechange', () => {
-        if (document.readyState === 'complete') {
+        if (document.readyState === 'complete' && !waiting) {
+          waiting = true;
           waitForSession(startCaptures);
         }
       });

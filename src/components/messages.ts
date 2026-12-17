@@ -437,6 +437,9 @@ export const labels: Record<string, string> = {
   replay: 'label.replay',
   replayId: 'label.replay-id',
   replayEnabled: 'label.replay-enabled',
+  autoActivity: 'label.auto-activity',
+  maxFragmentDuration: 'label.max-fragment-duration',
+  durationMinutes: 'label.duration-minutes',
   recorderCode: 'label.recorder-code',
   sampleRate: 'label.sample-rate',
   minDurationSeconds: 'label.min-duration-seconds',
@@ -489,6 +492,7 @@ export const labels: Record<string, string> = {
 };
 
 export const messages: Record<string, string> = {
+  autoActivityDescription: 'message.auto-activity-description',
   error: 'message.error',
   saved: 'message.saved',
   noUsers: 'message.no-users',

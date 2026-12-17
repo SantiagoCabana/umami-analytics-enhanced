@@ -27,22 +27,25 @@ export function WebsiteReplaySettings({ websiteId }: { websiteId: string }) {
   const config = getRecorderConfig(website?.replayConfig);
 
   const [replayEnabled, setReplayEnabled] = useState(config.replayEnabled === true);
+  const [autoActivity, setAutoActivity] = useState(config.autoActivity === true);
   const [heatmapEnabled, setHeatmapEnabled] = useState(config.heatmapEnabled === true);
   const [sampleRate, setSampleRate] = useState(config.sampleRate ?? 0.15);
   const [heatmapSampleRate, setHeatmapSampleRate] = useState(config.heatmapSampleRate ?? 0.15);
   const [maskLevel, setMaskLevel] = useState(config.maskLevel ?? 'moderate');
-  const [maxDuration, setMaxDuration] = useState(String(config.maxDuration ?? 300000));
+  const [maxDuration, setMaxDuration] = useState(config.maxDuration?.toString() ?? '');
   const [blockSelector, setBlockSelector] = useState(config.blockSelector ?? '');
 
   useEffect(() => {
     setReplayEnabled(config.replayEnabled === true);
+    setAutoActivity(config.autoActivity === true);
     setHeatmapEnabled(config.heatmapEnabled === true);
     setSampleRate(config.sampleRate ?? 0.15);
     setHeatmapSampleRate(config.heatmapSampleRate ?? 0.15);
     setMaskLevel(config.maskLevel ?? 'moderate');
-    setMaxDuration(String(config.maxDuration ?? 300000));
+    setMaxDuration(config.maxDuration?.toString() ?? '');
     setBlockSelector(config.blockSelector ?? '');
   }, [
+    config.autoActivity,
     config.blockSelector,
     config.heatmapEnabled,
     config.heatmapSampleRate,
@@ -75,17 +78,19 @@ export function WebsiteReplaySettings({ websiteId }: { websiteId: string }) {
       );
     } catch {
       rollback?.();
+      toast(t(messages.error), { variant: 'error' });
     }
   };
 
   const getNextConfig = (overrides: Partial<RecorderConfig> = {}): RecorderConfig => ({
     ...config,
     replayEnabled,
+    autoActivity,
     heatmapEnabled,
     sampleRate,
     heatmapSampleRate,
     maskLevel,
-    maxDuration: parseInt(maxDuration, 10) || 300000,
+    ...(maxDuration && { maxDuration: parseInt(maxDuration, 10) }),
     blockSelector,
     ...overrides,
   });
@@ -105,6 +110,24 @@ export function WebsiteReplaySettings({ websiteId }: { websiteId: string }) {
     setHeatmapEnabled(value);
     await saveRecorderConfig(getNextConfig({ heatmapEnabled: value }), () =>
       setHeatmapEnabled(previous),
+    );
+  };
+
+  const handleAutoActivityToggle = async (value: boolean) => {
+    const previous = autoActivity;
+    const nextDuration = value && !maxDuration ? '1200000' : maxDuration;
+
+    setAutoActivity(value);
+    setMaxDuration(nextDuration);
+    await saveRecorderConfig(
+      getNextConfig({
+        autoActivity: value,
+        ...(nextDuration && { maxDuration: Number(nextDuration) }),
+      }),
+      () => {
+        setAutoActivity(previous);
+        setMaxDuration(maxDuration);
+      },
     );
   };
 
@@ -142,6 +165,18 @@ export function WebsiteReplaySettings({ websiteId }: { websiteId: string }) {
       <Switch isSelected={replayEnabled} onChange={handleReplayToggle} isDisabled={isPending}>
         {t(labels.replays)}
       </Switch>
+      {replayEnabled && (
+        <>
+          <Switch
+            isSelected={autoActivity}
+            onChange={handleAutoActivityToggle}
+            isDisabled={isPending}
+          >
+            {t(labels.autoActivity)}
+          </Switch>
+          <Text color="muted">{t(messages.autoActivityDescription)}</Text>
+        </>
+      )}
       <Switch isSelected={heatmapEnabled} onChange={handleHeatmapToggle} isDisabled={isPending}>
         {t(labels.heatmaps)}
       </Switch>
@@ -191,15 +226,15 @@ export function WebsiteReplaySettings({ websiteId }: { websiteId: string }) {
                 <ListItem id="moderate">moderate</ListItem>
               </Select>
               <Select
-                label={t(labels.maxDuration)}
-                value={maxDuration}
+                label={t(autoActivity ? labels.maxFragmentDuration : labels.maxDuration)}
+                value={maxDuration || '300000'}
                 onChange={v => setMaxDuration(v as string)}
                 buttonProps={{ style: { maxWidth: '360px' } }}
               >
-                <ListItem id="300000">5 minutes</ListItem>
-                <ListItem id="600000">10 minutes</ListItem>
-                <ListItem id="900000">15 minutes</ListItem>
-                <ListItem id="1200000">20 minutes</ListItem>
+                <ListItem id="300000">{t(labels.durationMinutes, { count: 5 })}</ListItem>
+                <ListItem id="600000">{t(labels.durationMinutes, { count: 10 })}</ListItem>
+                <ListItem id="900000">{t(labels.durationMinutes, { count: 15 })}</ListItem>
+                <ListItem id="1200000">{t(labels.durationMinutes, { count: 20 })}</ListItem>
               </Select>
               <TextField
                 label={t(labels.blockSelector)}

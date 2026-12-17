@@ -1,5 +1,6 @@
 export interface RecorderConfig {
   replayEnabled?: boolean;
+  autoActivity?: boolean;
   heatmapEnabled?: boolean;
   sampleRate?: number;
   heatmapSampleRate?: number;
@@ -20,6 +21,10 @@ export function getRecorderConfig(value: unknown): RecorderConfig {
     nextConfig.replayEnabled = true;
   }
 
+  if (config.autoActivity === true) {
+    nextConfig.autoActivity = true;
+  }
+
   if (config.heatmapEnabled === true) {
     nextConfig.heatmapEnabled = true;
   }
@@ -37,7 +42,8 @@ export function getRecorderConfig(value: unknown): RecorderConfig {
   }
 
   if (typeof config.maxDuration === 'number' && Number.isFinite(config.maxDuration)) {
-    nextConfig.maxDuration = Math.round(config.maxDuration);
+    const duration = Math.round(config.maxDuration);
+    nextConfig.maxDuration = config.autoActivity === true ? Math.min(duration, 1200000) : duration;
   }
 
   if (typeof config.blockSelector === 'string') {

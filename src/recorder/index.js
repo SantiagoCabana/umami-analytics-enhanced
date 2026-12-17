@@ -67,6 +67,36 @@ import { createActivityCapture } from './activity-capture';
   let replayLastChunkIndex = 0;
   let replayStopped = false;
   let heatmapStarted = false;
+  const manual = config('recording-mode') === 'manual';
+  let requested = !manual;
+  let ready = false;
+  let capturing = false;
+  let sessionTimer = null;
+  let waitingForSession = false;
+  let captureCleanup = () => {};
+  let heatmapCleanup = () => {};
+
+  const start = () => {
+    requested = true;
+    if (ready) waitForSession();
+  };
+
+  const stop = () => {
+    requested = false;
+    if (sessionTimer) clearTimeout(sessionTimer);
+    sessionTimer = null;
+    waitingForSession = false;
+    if (!capturing) return;
+    capturing = false;
+    captureCleanup();
+    activityCapture?.stop('manual');
+    activityCapture = null;
+    stopReplay();
+    heatmapCleanup();
+    heatmapCleanup = () => {};
+  };
+
+  window.umamiRecorder = { start, stop };
 
   const getSessionCache = () => window.umami?.getSession?.()?.cache;
 
@@ -460,7 +490,7 @@ import { createActivityCapture } from './activity-capture';
       emit(event) {
         if (replayStopped) return;
 
-        if (!autoActivity && Date.now() - replayStartTime > maxDuration) {
+        if (!manual && !autoActivity && Date.now() - replayStartTime > maxDuration) {
           stopReplay();
           return;
         }
@@ -605,6 +635,7 @@ import { createActivityCapture } from './activity-capture';
     };
 
     const onUrlChange = () => {
+      if (!heatmapStarted) return;
       if (location.href === scrollUrl) return;
 
       flushScroll();
@@ -616,14 +647,17 @@ import { createActivityCapture } from './activity-capture';
       }
     };
 
+    const historyHooks = [];
     const hookHistory = method => {
       const original = history[method];
 
-      history[method] = function (...args) {
+      const wrapped = function (...args) {
         const result = original.apply(this, args);
         onUrlChange();
         return result;
       };
+      history[method] = wrapped;
+      historyHooks.push([method, original, wrapped]);
     };
 
     hookHistory('pushState');
@@ -642,31 +676,65 @@ import { createActivityCapture } from './activity-capture';
       flushScroll();
     }
 
-    document.addEventListener('visibilitychange', () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         flushScroll();
         flushHeatmap(true);
       }
-    });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
-    window.addEventListener('beforeunload', () => {
+    const onBeforeUnload = () => {
       flushScroll();
       flushHeatmap(true);
-    });
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    heatmapCleanup = () => {
+      if (scrollTimer) clearTimeout(scrollTimer);
+      if (heatmapFlushTimer) clearTimeout(heatmapFlushTimer);
+      flushScroll();
+      if (heatmapFlushTimer) clearTimeout(heatmapFlushTimer);
+      flushHeatmap();
+      window.removeEventListener('popstate', onUrlChange);
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      for (const [method, original, wrapped] of historyHooks) {
+        if (history[method] === wrapped) history[method] = original;
+      }
+      heatmapStarted = false;
+    };
   };
 
-  const waitForSession = (callback, attempts = 0) => {
-    if (attempts > 50) return;
-
-    if (getSessionCache()) {
-      callback();
-      return;
-    }
-
-    setTimeout(() => waitForSession(callback, attempts + 1), 100);
+  const waitForSession = () => {
+    if (!requested || capturing || waitingForSession) return;
+    waitingForSession = true;
+    const check = attempts => {
+      if (getSessionCache()) {
+        waitingForSession = false;
+        sessionTimer = null;
+        startCaptures();
+      } else if (attempts < 50) {
+        sessionTimer = setTimeout(() => check(attempts + 1), 100);
+      } else {
+        waitingForSession = false;
+        sessionTimer = null;
+      }
+    };
+    check(0);
   };
 
   const startCaptures = () => {
+    if (!requested || capturing) return;
+    capturing = true;
+    replayStopped = false;
+    pausedOnPagehide = false;
+    const cleanups = [];
+    captureCleanup = () => {
+      for (const cleanup of cleanups) cleanup();
+    };
     const shouldRecordReplay = replayEnabled && shouldSample(sampleRate);
     const shouldRecordHeatmap = heatmapEnabled && shouldSample(heatmapSampleRate);
 
@@ -675,7 +743,7 @@ import { createActivityCapture } from './activity-capture';
     }
 
     if (shouldRecordReplay) {
-      if (autoActivity) {
+      if (manual || autoActivity) {
         activityCapture = createActivityCapture({
           maxDuration,
           idleDuration: 4 * 60 * 1000,
@@ -703,10 +771,13 @@ import { createActivityCapture } from './activity-capture';
         };
         for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
           document.addEventListener(type, onActivity, { capture: true, passive: true });
+          cleanups.push(() => document.removeEventListener(type, onActivity, true));
         }
-        window.addEventListener('pageshow', event => {
+        const onPageShow = event => {
           if (event.persisted && !pausedOnPagehide) activityCapture.start();
-        });
+        };
+        window.addEventListener('pageshow', onPageShow);
+        cleanups.push(() => window.removeEventListener('pageshow', onPageShow));
       } else {
         beginReplayCapture();
       }
@@ -716,24 +787,30 @@ import { createActivityCapture } from './activity-capture';
       return;
     }
 
-    document.addEventListener('visibilitychange', () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         flushReplay(true);
       } else {
         activityCapture?.check();
       }
-    });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVisibilityChange));
 
-    window.addEventListener('pagehide', () => {
+    const onPageHide = () => {
       if (activityCapture) {
         pausedOnPagehide = replayStopped;
         activityCapture.stop('pagehide');
       } else flushReplay(true);
-    });
+    };
+    window.addEventListener('pagehide', onPageHide);
+    cleanups.push(() => window.removeEventListener('pagehide', onPageHide));
 
-    window.addEventListener('beforeunload', () => {
+    const onBeforeUnload = () => {
       flushReplay(true);
-    });
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    cleanups.push(() => window.removeEventListener('beforeunload', onBeforeUnload));
   };
 
   const bootstrap = async () => {
@@ -754,6 +831,7 @@ import { createActivityCapture } from './activity-capture';
       if (typeof data.heatmapSampleRate === 'number') heatmapSampleRate = data.heatmapSampleRate;
       if (typeof data.maskLevel === 'string') maskLevel = data.maskLevel;
       if (Number.isFinite(data.maxDuration) && data.maxDuration > 0) maxDuration = data.maxDuration;
+      if (manual) maxDuration = Math.min(maxDuration, 20 * 60 * 1000);
       if (typeof data.blockSelector === 'string') blockSelector = data.blockSelector;
     } catch {
       return;
@@ -763,14 +841,18 @@ import { createActivityCapture } from './activity-capture';
       return;
     }
 
+    const onReady = () => {
+      ready = true;
+      if (requested) waitForSession();
+    };
     if (document.readyState === 'complete') {
-      waitForSession(startCaptures);
+      onReady();
     } else {
       let waiting = false;
       document.addEventListener('readystatechange', () => {
         if (document.readyState === 'complete' && !waiting) {
           waiting = true;
-          waitForSession(startCaptures);
+          onReady();
         }
       });
     }

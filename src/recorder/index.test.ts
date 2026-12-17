@@ -30,6 +30,7 @@ afterEach(() => {
   }
   delete (window as any).umamiConfig;
   delete (window as any).umami;
+  delete (window as any).umamiRecorder;
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -40,7 +41,7 @@ afterEach(() => {
 async function setup(config: Record<string, unknown>) {
   const fetchMock = vi.fn().mockImplementation((_url, options) =>
     options?.method === 'POST'
-      ? Promise.resolve({ ok: true })
+      ? Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) })
       : Promise.resolve({
           ok: true,
           json: async () => ({ enabled: true, replayEnabled: true, sampleRate: 1, ...config }),
@@ -171,4 +172,196 @@ test('legacy mode retains event-driven maximum duration and never resumes', asyn
       .flatMap(p => p.events)
       .map(e => e.type),
   ).toEqual([2]);
+});
+
+test('manual capture waits for start and stop prevents activity and bfcache restart', async () => {
+  (window as any).umamiConfig.recordingMode = 'manual';
+  const fetchMock = vi.fn().mockImplementation((_url, options) =>
+    Promise.resolve(
+      options?.method === 'POST'
+        ? { ok: true, status: 200, json: async () => ({ ok: true }) }
+        : {
+            ok: true,
+            json: async () => ({
+              enabled: true,
+              replayEnabled: true,
+              heatmapEnabled: true,
+              sampleRate: 1,
+              heatmapSampleRate: 1,
+              autoActivity: true,
+            }),
+          },
+    ),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  await import('./index.js');
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(record).not.toHaveBeenCalled();
+  expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(0);
+  const recorder = (window as any).umamiRecorder;
+  recorder.start();
+  recorder.start();
+  expect(record).toHaveBeenCalledTimes(1);
+  recorder.stop();
+  recorder.stop();
+  expect(stop).toHaveBeenCalledTimes(1);
+  const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST').length;
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  window.dispatchEvent(new Event('scroll'));
+  await vi.advanceTimersByTimeAsync(300000);
+  expect(record).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(
+    posts,
+  );
+  recorder.start();
+  expect(record).toHaveBeenCalledTimes(2);
+  recorder.stop();
+});
+
+test('early stop cancels a pending start while configuration loads', async () => {
+  (window as any).umamiConfig.recordingMode = 'manual';
+  let resolveConfig!: (value: unknown) => void;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise(resolve => {
+          resolveConfig = resolve;
+        }),
+    ),
+  );
+  await import('./index.js');
+  const recorder = (window as any).umamiRecorder;
+  recorder.start();
+  recorder.stop();
+  resolveConfig({
+    ok: true,
+    json: async () => ({ enabled: true, replayEnabled: true, sampleRate: 1 }),
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(record).not.toHaveBeenCalled();
+  recorder.start();
+  expect(record).toHaveBeenCalledTimes(1);
+  recorder.stop();
+});
+
+test('stop cancels a start waiting for the tracker session', async () => {
+  (window as any).umamiConfig.recordingMode = 'manual';
+  let cache = '';
+  (window as any).umami.getSession = () => ({ cache });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ enabled: true, replayEnabled: true, sampleRate: 1 }),
+    }),
+  );
+  await import('./index.js');
+  const recorder = (window as any).umamiRecorder;
+  recorder.start();
+  await vi.advanceTimersByTimeAsync(200);
+  recorder.stop();
+  cache = 'cache';
+  await vi.advanceTimersByTimeAsync(200);
+  expect(record).not.toHaveBeenCalled();
+  recorder.start();
+  expect(record).toHaveBeenCalledTimes(1);
+  recorder.stop();
+});
+
+test('manual mode uses activity rotation and idle pause even when autoActivity is false', async () => {
+  (window as any).umamiConfig.recordingMode = 'manual';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        enabled: true,
+        replayEnabled: true,
+        sampleRate: 1,
+        autoActivity: false,
+        maxDuration: 300000,
+      }),
+    }),
+  );
+  await import('./index.js');
+  await vi.advanceTimersByTimeAsync(0);
+  const recorder = (window as any).umamiRecorder;
+  recorder.start();
+  await vi.advanceTimersByTimeAsync(180000);
+  activity();
+  await vi.advanceTimersByTimeAsync(120000);
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(record).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(120000);
+  expect(stop).toHaveBeenCalledTimes(2);
+  activity();
+  expect(record).toHaveBeenCalledTimes(3);
+  recorder.stop();
+});
+
+test('manual mode caps a 30 minute duration at 20 minutes without changing automatic legacy mode', async () => {
+  (window as any).umamiConfig.recordingMode = 'manual';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        enabled: true,
+        replayEnabled: true,
+        sampleRate: 1,
+        autoActivity: false,
+        maxDuration: 1800000,
+      }),
+    }),
+  );
+  await import('./index.js');
+  await vi.advanceTimersByTimeAsync(0);
+  const recorder = (window as any).umamiRecorder;
+  recorder.start();
+  for (let i = 0; i < 19; i++) {
+    await vi.advanceTimersByTimeAsync(60000);
+    activity();
+  }
+  await vi.advanceTimersByTimeAsync(59999);
+  expect(record).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(record).toHaveBeenCalledTimes(2);
+  recorder.stop();
+});
+
+test('automatic legacy mode honors a 30 minute configured duration', async () => {
+  await setup({ autoActivity: false, maxDuration: 1800000 });
+  await vi.advanceTimersByTimeAsync(1200001);
+  record.mock.calls[0][0].emit({ type: 3, timestamp: Date.now(), data: 'after 20 minutes' });
+  expect(stop).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(600000);
+  record.mock.calls[0][0].emit({ type: 3, timestamp: Date.now(), data: 'after 30 minutes' });
+  expect(stop).toHaveBeenCalledTimes(1);
+});
+
+test('manual start retries session after an earlier bounded wait expires', async () => {
+  (window as any).umamiConfig.recordingMode = 'manual';
+  let cache = '';
+  (window as any).umami.getSession = () => ({ cache });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ enabled: true, replayEnabled: true, sampleRate: 1 }),
+    }),
+  );
+  await import('./index.js');
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(vi.getTimerCount()).toBe(0);
+  const recorder = (window as any).umamiRecorder;
+  recorder.start();
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(record).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+  cache = 'cache';
+  recorder.start();
+  expect(record).toHaveBeenCalledTimes(1);
+  recorder.stop();
 });

@@ -8,13 +8,29 @@ export function SessionStats({ data }) {
 
   return (
     <MetricsBar>
-      <MetricCard label={t(labels.visits)} value={data?.visits} />
-      <MetricCard label={t(labels.views)} value={data?.views} />
-      <MetricCard label={t(labels.events)} value={data?.events} />
+      <MetricCard
+        label={t(labels.visits)}
+        value={data?.visits}
+        formatValue={data?.visits == null ? () => '—' : undefined}
+      />
+      <MetricCard
+        label={t(labels.views)}
+        value={data?.views}
+        formatValue={data?.views == null ? () => '—' : undefined}
+      />
+      <MetricCard
+        label={t(labels.events)}
+        value={data?.events}
+        formatValue={data?.events == null ? () => '—' : undefined}
+      />
       <MetricCard
         label={t(labels.visitDuration)}
         value={data?.totaltime / data?.visits}
-        formatValue={n => `${+n < 0 ? '-' : ''}${formatShortTime(Math.abs(~~n), ['m', 's'], ' ')}`}
+        formatValue={n =>
+          data?.visits == null
+            ? '—'
+            : `${+n < 0 ? '-' : ''}${formatShortTime(Math.abs(~~n), ['m', 's'], ' ')}`
+        }
       />
     </MetricsBar>
   );

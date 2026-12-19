@@ -27,12 +27,12 @@ const websiteSessionDetailsSchema = z.looseObject({
   referrerDomain: z.string().nullable().meta({
     description: "Domain of the session's first external referrer.",
   }),
-  firstAt: z.iso.datetime(),
-  lastAt: z.iso.datetime(),
-  visits: z.number(),
-  views: z.number(),
-  events: z.number(),
-  totaltime: z.number(),
+  firstAt: z.iso.datetime().nullable(),
+  lastAt: z.iso.datetime().nullable(),
+  visits: z.number().nullable(),
+  views: z.number().nullable(),
+  events: z.number().nullable(),
+  totaltime: z.number().nullable(),
   canDelete: z.boolean().meta({
     description: 'Whether the caller can delete this session.',
   }),

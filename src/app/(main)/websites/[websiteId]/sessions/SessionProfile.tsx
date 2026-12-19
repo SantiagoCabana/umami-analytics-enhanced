@@ -148,13 +148,17 @@ export function SessionProfile({
                 )}
               </div>
               <TabPanel id="activity" className="pb-6">
-                <SessionActivity
-                  websiteId={websiteId}
-                  sessionId={sessionId}
-                  startDate={data?.firstAt}
-                  endDate={data?.lastAt}
-                  distinctId={data?.distinctId}
-                />
+                {data?.firstAt && data?.lastAt ? (
+                  <SessionActivity
+                    websiteId={websiteId}
+                    sessionId={sessionId}
+                    startDate={data?.firstAt}
+                    endDate={data?.lastAt}
+                    distinctId={data?.distinctId}
+                  />
+                ) : (
+                  '—'
+                )}
               </TabPanel>
               <TabPanel id="properties">
                 <SessionData sessionId={sessionId} websiteId={websiteId} />

@@ -15,7 +15,7 @@ export async function getWebsiteSession(...args: [websiteId: string, sessionId: 
 async function relationalQuery(websiteId: string, sessionId: string) {
   const { rawQuery, getTimestampDiffSQL } = prisma;
 
-  return rawQuery(
+  const result = await rawQuery(
     `
     select id,
       distinct_id as "distinctId",
@@ -71,7 +71,19 @@ async function relationalQuery(websiteId: string, sessionId: string) {
     `,
     { websiteId, sessionId },
     FUNCTION_NAME,
-  ).then(result => result?.[0]);
+  );
+  if (result?.[0]) return result[0];
+
+  return rawQuery(
+    `select session_id as id, website_id as "websiteId", distinct_id as "distinctId",
+      browser, os, device, screen, language, country, region, city,
+      null as "referrerDomain", null as "firstAt", null as "lastAt",
+      null as visits, null as views, null as events, null as totaltime
+     from session
+     where website_id = {{websiteId::uuid}} and session_id = {{sessionId::uuid}}`,
+    { websiteId, sessionId },
+    FUNCTION_NAME,
+  ).then(rows => rows?.[0]);
 }
 
 async function clickhouseQuery(websiteId: string, sessionId: string) {

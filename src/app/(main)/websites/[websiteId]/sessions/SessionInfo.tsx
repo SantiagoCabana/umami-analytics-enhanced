@@ -36,11 +36,11 @@ export function SessionInfo({ data }) {
       </Info>
 
       <Info label={t(labels.lastSeen)} icon={<Calendar />}>
-        <DateDistance date={new Date(data.lastAt)} />
+        {data.lastAt ? <DateDistance date={new Date(data.lastAt)} /> : '—'}
       </Info>
 
       <Info label={t(labels.firstSeen)} icon={<Calendar />}>
-        <DateDistance date={new Date(data.firstAt)} />
+        {data.firstAt ? <DateDistance date={new Date(data.firstAt)} /> : '—'}
       </Info>
 
       <Info

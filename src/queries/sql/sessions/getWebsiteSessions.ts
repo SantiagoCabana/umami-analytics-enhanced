@@ -53,11 +53,12 @@ async function relationalQuery(websiteId: string, filters: QueryFilters) {
   });
 
   const searchQuery = search
-    ? `and (distinct_id ilike {{search}}
-           or city ilike {{search}}
-           or browser ilike {{search}}
-           or os ilike {{search}}
-           or device ilike {{search}})`
+    ? `and (session.session_id::text ilike {{search}}
+           or session.distinct_id ilike {{search}}
+           or session.city ilike {{search}}
+           or session.browser ilike {{search}}
+           or session.os ilike {{search}}
+           or session.device ilike {{search}})`
     : '';
 
   return pagedRawQuery(
@@ -122,7 +123,8 @@ async function clickhouseQuery(websiteId: string, filters: QueryFilters) {
   );
 
   const searchQuery = search
-    ? `and ((positionCaseInsensitive(website_event.distinct_id, {search:String}) > 0)
+    ? `and ((positionCaseInsensitive(toString(website_event.session_id), {search:String}) > 0)
+           or (positionCaseInsensitive(website_event.distinct_id, {search:String}) > 0)
            or (positionCaseInsensitive(website_event.city, {search:String}) > 0)
            or (positionCaseInsensitive(website_event.browser, {search:String}) > 0)
            or (positionCaseInsensitive(website_event.os, {search:String}) > 0)

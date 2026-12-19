@@ -109,6 +109,19 @@ test('defaults to daily replays and can switch to recordings', async () => {
   expect(screen.getByText('Vista individual')).toBeInTheDocument();
 });
 
+test('opens replays for a session without analytics event dates', async () => {
+  const result = createSessionQueryResult(false);
+  mockUseWebsiteSessionQuery.mockReturnValue({
+    ...result,
+    data: { ...result.data, firstAt: null, lastAt: null },
+  });
+  const { user } = render(<SessionProfile websiteId="website-1" sessionId="session-1" />);
+  expect(screen.getByText('session-1')).toBeInTheDocument();
+  expect(screen.queryByText('SessionActivity')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('tab', { name: 'Replays' }));
+  expect(screen.getByText('Vista diaria')).toBeInTheDocument();
+});
+
 vi.mock('./SessionStats', () => ({
   SessionStats: () => <div>SessionStats</div>,
 }));

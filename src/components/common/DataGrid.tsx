@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { TableViewport } from '@/components/common/DataTable';
 import { Empty } from '@/components/common/Empty';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
@@ -43,7 +44,11 @@ export interface DataGridProps {
   autoFocus?: boolean;
   renderActions?: () => ReactNode;
   inlineActions?: boolean;
+  allowDisplayToggle?: boolean;
   renderEmpty?: () => ReactNode;
+  minHeight?: string;
+  searchTarget?: HTMLElement | null;
+  tableOnly?: boolean;
   children: ReactNode | ((data: any) => ReactNode);
 }
 
@@ -56,7 +61,11 @@ export function DataGrid({
   autoFocus,
   renderActions,
   inlineActions = false,
+  allowDisplayToggle = true,
   renderEmpty = () => <Empty />,
+  minHeight = '300px',
+  searchTarget,
+  tableOnly = false,
   children,
 }: DataGridProps) {
   const { t, labels } = useMessages();
@@ -73,7 +82,13 @@ export function DataGrid({
     return stored === 'table' || stored === 'cards' ? stored : null;
   });
 
-  const displayMode: DisplayMode | undefined = isMobile ? 'cards' : (userDisplayMode ?? undefined);
+  const displayMode: DisplayMode | undefined = tableOnly
+    ? 'table'
+    : isMobile
+      ? 'cards'
+      : allowDisplayToggle
+        ? (userDisplayMode ?? undefined)
+        : 'table';
 
   const handleToggleDisplayMode = () => {
     const next: DisplayMode = displayMode === 'cards' ? 'table' : 'cards';
@@ -139,38 +154,45 @@ export function DataGrid({
     </TooltipTrigger>
   );
 
+  const searchField = (
+    <div
+      className={inlineActions ? 'flex-1 min-w-[120px] max-w-md' : 'w-full max-w-md'}
+      style={{ maxWidth: searchWidth }}
+    >
+      <SearchField
+        value={search}
+        onSearch={handleSearch}
+        delay={0}
+        autoFocus={autoFocus}
+        placeholder={t(labels.search)}
+        className="w-full"
+      />
+    </div>
+  );
+
   return (
-    <Column gap="4" minHeight="300px">
-      <Row alignItems="center" wrap="wrap" gap>
-        {allowSearch && (
-          <div
-            className={inlineActions ? 'flex-1 min-w-[120px] max-w-md' : 'w-full max-w-md'}
-            style={{ maxWidth: searchWidth }}
+    <Column gap="4" minHeight={minHeight}>
+      {allowSearch && searchTarget && createPortal(searchField, searchTarget)}
+      {((allowSearch && !searchTarget) ||
+        renderActions ||
+        (!isMobile && allowDisplayToggle && !tableOnly)) && (
+        <Row alignItems="center" wrap="wrap" gap>
+          {allowSearch && !searchTarget && searchField}
+          {inlineActions && renderActions?.()}
+          <Row
+            alignItems="center"
+            gap
+            style={
+              isMobile && !inlineActions
+                ? { width: '100%', justifyContent: 'flex-start' }
+                : { marginLeft: 'auto' }
+            }
           >
-            <SearchField
-              value={search}
-              onSearch={handleSearch}
-              delay={0}
-              autoFocus={autoFocus}
-              placeholder={t(labels.search)}
-              className="w-full"
-            />
-          </div>
-        )}
-        {inlineActions && renderActions?.()}
-        <Row
-          alignItems="center"
-          gap
-          style={
-            isMobile && !inlineActions
-              ? { width: '100%', justifyContent: 'flex-start' }
-              : { marginLeft: 'auto' }
-          }
-        >
-          {!inlineActions && renderActions?.()}
-          {!isMobile && viewToggleButton}
+            {!inlineActions && renderActions?.()}
+            {!isMobile && allowDisplayToggle && !tableOnly && viewToggleButton}
+          </Row>
         </Row>
-      </Row>
+      )}
       {showRefresh && <Loading placement="inline" />}
       {showInitialLoading ? (
         <TableViewport>

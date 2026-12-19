@@ -14,9 +14,9 @@ import {
   useUpdateQuery,
   useWebsiteSessionQuery,
 } from '@/components/hooks';
-import { type ReplaySource, useReplays } from '@/store/replays';
 import { touch } from '@/components/hooks/useModified';
 import { getReplayViewport } from '@/lib/replay';
+import { type ReplaySource, useReplays } from '@/store/replays';
 import { ReplayPlayer } from './ReplayPlayer';
 import { ReplaySaveForm } from './ReplaySaveForm';
 
@@ -29,6 +29,7 @@ export function ReplayPlayback({
   replaySource,
   onClose,
   onReplayStateChange,
+  fixedAspect = false,
 }: {
   websiteId: string;
   replayId: string;
@@ -36,6 +37,7 @@ export function ReplayPlayback({
   replaySource?: ReplaySource;
   onClose?: () => void;
   onReplayStateChange?: (orientation: ReplayOrientation | null) => void;
+  fixedAspect?: boolean;
 }) {
   const { data: replay, isLoading, error } = useReplayQuery(websiteId, replayId);
   const { data: replaySaved } = useReplaySavedQuery(websiteId, replayId);
@@ -50,7 +52,8 @@ export function ReplayPlayback({
   const storedReplaySource = useReplays(state => state.source);
   const getReplayId = (r: any) => r.visitId || r.id;
 
-  const navigationReplays = replayWebsiteId === websiteId && storedReplaySource === replaySource ? replays : [];
+  const navigationReplays =
+    replayWebsiteId === websiteId && storedReplaySource === replaySource ? replays : [];
   const currentIndex = navigationReplays.findIndex(r => getReplayId(r) === replayId);
   const prevReplay = currentIndex > 0 ? navigationReplays[currentIndex - 1] : null;
   const nextReplay =
@@ -70,7 +73,8 @@ export function ReplayPlayback({
       ? 'landscape'
       : null;
 
-  const saved = savedState?.replayId === replayId ? savedState.isSaved : (replaySaved?.isSaved ?? false);
+  const saved =
+    savedState?.replayId === replayId ? savedState.isSaved : (replaySaved?.isSaved ?? false);
 
   useEffect(() => {
     onReplayStateChange?.(replayOrientation);
@@ -87,7 +91,9 @@ export function ReplayPlayback({
         e.metaKey ||
         e.shiftKey ||
         e.isComposing ||
-        target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"], [role="slider"]')
+        target?.closest(
+          'input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"], [role="slider"]',
+        )
       ) {
         return;
       }
@@ -197,7 +203,7 @@ export function ReplayPlayback({
               </Row>
             </Row>
           )}
-          <ReplayPlayer events={replay.events} />
+          <ReplayPlayer events={replay.events} fixedAspect={fixedAspect} />
           {showSessionInfo && session && <SessionInfo data={session} />}
         </Column>
       )}

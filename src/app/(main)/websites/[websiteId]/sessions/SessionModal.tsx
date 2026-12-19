@@ -2,7 +2,7 @@
 import { Column, Dialog, Modal, type ModalProps } from '@umami/react-zen';
 import { SessionProfile } from '@/app/(main)/websites/[websiteId]/sessions/SessionProfile';
 import { ControlledDialog } from '@/components/common/ControlledDialog';
-import { useMobile, useNavigation } from '@/components/hooks';
+import { useMessages, useNavigation } from '@/components/hooks';
 import { useApp } from '@/store/app';
 import styles from './SessionModal.module.css';
 
@@ -17,8 +17,8 @@ export function SessionModal({ websiteId, className, ...props }: SessionModalPro
     query: { session },
     updateParams,
   } = useNavigation();
-  const { isMobile } = useMobile();
   const isSharePage = pathname.includes('/share/');
+  const { t, labels } = useMessages();
   const shareParameters = useApp((state: any) => state.share?.parameters);
   // Session detail is only served to shares that include the Sessions section.
   const hasSectionParameters = Object.entries(shareParameters ?? {}).some(
@@ -40,22 +40,14 @@ export function SessionModal({ websiteId, className, ...props }: SessionModalPro
         {...props}
       >
         <Column height="100%">
-          <Dialog className="h-full rounded-lg">
+          <Dialog aria-label={t(labels.session)} className="h-full rounded-lg p-4 sm:p-6">
             {({ close }) => (
-              <Column
-                paddingX={isMobile ? '6' : '10'}
-                paddingTop="6"
-                paddingBottom={isMobile ? '6' : '10'}
-                minWidth="0"
-                width="100%"
-              >
-                <SessionProfile
-                  websiteId={websiteId}
-                  sessionId={session}
-                  showReplays={!isSharePage}
-                  onClose={() => close()}
-                />
-              </Column>
+              <SessionProfile
+                websiteId={websiteId}
+                sessionId={session}
+                showReplays={!isSharePage}
+                onClose={() => close()}
+              />
             )}
           </Dialog>
         </Column>

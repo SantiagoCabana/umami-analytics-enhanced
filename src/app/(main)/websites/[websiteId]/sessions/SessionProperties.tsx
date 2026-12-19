@@ -1,5 +1,6 @@
-import { Column, Grid, ListItem, Row } from '@umami/react-zen';
+import { Column, ListItem } from '@umami/react-zen';
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ComboBox } from '@/components/common/ComboBox';
 import { LoadingPanel } from '@/components/common/LoadingPanel';
 import { Panel } from '@/components/common/Panel';
@@ -18,7 +19,13 @@ import type { PropertyFilter } from '@/lib/types';
 import { SessionDataPivotTable } from '../session-data/SessionDataPivotTable';
 import { SessionPropertyChart } from '../session-data/SessionPropertyChart';
 
-export function SessionProperties({ websiteId }: { websiteId: string }) {
+export function SessionProperties({
+  websiteId,
+  controlsTarget,
+}: {
+  websiteId: string;
+  controlsTarget?: HTMLElement | null;
+}) {
   const [propertyName, setPropertyName] = useState('');
   const [propertyFilters, setPropertyFilters] = useState<PropertyFilter[]>([]);
   const { t, labels } = useMessages();
@@ -68,24 +75,14 @@ export function SessionProperties({ websiteId }: { websiteId: string }) {
       minHeight="300px"
     >
       <Column gap="6" minWidth="0">
-        {data && (
-          <Grid
-            columns={{ base: '1fr', md: '1fr auto' }}
-            gap
-            alignItems="end"
-            marginBottom="3"
-            width="100%"
-            style={{ minWidth: 0 }}
-          >
-            <Grid
-              columns={{ base: '1fr', md: 'repeat(auto-fill, minmax(300px, 1fr))' }}
-              gap
-              width="100%"
-              style={{ flex: 1, minWidth: 0 }}
-            >
+        {data &&
+          controlsTarget &&
+          createPortal(
+            <>
               <ComboBox
-                label={t(labels.property)}
-                className="min-w-0"
+                placeholder={t(labels.property)}
+                inputProps={{ 'aria-label': t(labels.property) }}
+                className="min-w-0 flex-1 sm:w-64 sm:flex-none"
                 inputValue={propertyName}
                 onInputValueChange={setPropertyName}
               >
@@ -95,13 +92,7 @@ export function SessionProperties({ websiteId }: { websiteId: string }) {
                   </ListItem>
                 ))}
               </ComboBox>
-            </Grid>
-            {propertyName && (
-              <Row
-                width={{ base: '100%', md: 'auto' }}
-                marginTop={{ base: '2', md: '0' }}
-                style={{ minWidth: 0 }}
-              >
+              {propertyName && (
                 <PropertyFilterButton
                   source="session"
                   websiteId={websiteId}
@@ -109,10 +100,10 @@ export function SessionProperties({ websiteId }: { websiteId: string }) {
                   filters={propertyFilters}
                   onApply={setPropertyFilters}
                 />
-              </Row>
-            )}
-          </Grid>
-        )}
+              )}
+            </>,
+            controlsTarget,
+          )}
         {propertyName && (
           <PropertyFilterBar filters={propertyFilters} onChange={setPropertyFilters} />
         )}

@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { restoreReplayEventFragments } from '@/lib/replay';
+import { replayIdSchema } from '@/lib/replay-id';
 import { parseRequest } from '@/lib/request';
-import { json, unauthorized } from '@/lib/response';
+import { badRequest, json, unauthorized } from '@/lib/response';
 import { canViewAuthenticatedWebsite } from '@/permissions';
 import { getReplayChunks } from '@/queries/sql';
 
@@ -17,7 +19,7 @@ function parseOptionalInteger(value: string | null): number | undefined {
 
   const parsed = Number(value);
 
-  return Number.isInteger(parsed) ? parsed : undefined;
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
 }
 
 function mergeReplayEvents(
@@ -90,6 +92,17 @@ export async function GET(
   if (!(await canViewAuthenticatedWebsite(auth, websiteId))) {
     return unauthorized();
   }
+
+  if (!z.uuid().safeParse(websiteId).success || !replayIdSchema.safeParse(replayId).success) {
+    return badRequest();
+  }
+  if (
+    (searchParams.has('until') && (until === undefined || Number.isNaN(endAt?.getTime()))) ||
+    (searchParams.has('chunkIndex') &&
+      (endChunkIndex === undefined || endChunkIndex > 2147483647)) ||
+    (searchParams.has('eventIndex') && (endEventIndex === undefined || endEventIndex > 2147483647))
+  )
+    return badRequest();
 
   const chunks = await getReplayChunks(websiteId, replayId, { endAt, endChunkIndex });
   const allEvents = restoreReplayEventFragments(

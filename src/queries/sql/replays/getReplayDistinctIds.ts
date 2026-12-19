@@ -65,6 +65,8 @@ async function relationalQuery(websiteId: string, visitIds: string[]) {
 
 async function clickhouseQuery(websiteId: string, visitIds: string[]) {
   const { rawQuery } = clickhouse;
+  visitIds = visitIds.filter(id => !id.startsWith('s:'));
+  if (!visitIds.length) return [];
 
   // website_event is sorted by time first, so a lookup by visit needs a time range to use the
   // index. Chunk times are server times, and the hour of margin covers a visit's events from

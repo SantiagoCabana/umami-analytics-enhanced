@@ -9,6 +9,7 @@ import { useMessages, useSubscription, useWebsite } from '@/components/hooks';
 import { Video } from '@/components/icons';
 import { getItem, setItem } from '@/lib/storage';
 import type { ReplaySource } from '@/store/replays';
+import { ReplayFilterButton } from './ReplayFilterButton';
 import { ReplayModal } from './ReplayModal';
 import { ReplaysDataTable } from './ReplaysDataTable';
 import { SavedReplaysDataTable } from './SavedReplaysDataTable';
@@ -16,7 +17,10 @@ import { SavedReplaysDataTable } from './SavedReplaysDataTable';
 const KEY_NAME = 'umami.replays.tab';
 
 export function ReplaysPage({ websiteId }: { websiteId: string }) {
-  const [tab, setTab] = useState<ReplaySource>(() => (getItem(KEY_NAME) === 'saved' ? 'saved' : 'replays'));
+  const [tab, setTab] = useState<ReplaySource>(() =>
+    getItem(KEY_NAME) === 'saved' ? 'saved' : 'replays',
+  );
+  const [searchTarget, setSearchTarget] = useState<HTMLDivElement | null>(null);
   const website = useWebsite();
   const { t, labels, messages } = useMessages();
   const { hasFeature, cloudMode, isLoading } = useSubscription(website?.teamId);
@@ -57,15 +61,21 @@ export function ReplaysPage({ websiteId }: { websiteId: string }) {
       <WebsiteControls websiteId={websiteId} />
       <Panel>
         <Tabs selectedKey={tab} onSelectionChange={handleSelect}>
-          <TabList>
-            <Tab id="replays">{t(labels.replays)}</Tab>
-            <Tab id="saved">{t(labels.saved)}</Tab>
-          </TabList>
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="min-w-0 flex-1 overflow-x-auto">
+              <TabList className="w-full min-w-max">
+                <Tab id="replays">{t(labels.replays)}</Tab>
+                <Tab id="saved">{t(labels.saved)}</Tab>
+              </TabList>
+            </div>
+            <div ref={setSearchTarget} className="w-full max-w-xs" />
+            {tab === 'replays' && <ReplayFilterButton />}
+          </div>
           <TabPanel id="replays">
-            <ReplaysDataTable websiteId={websiteId} />
+            <ReplaysDataTable websiteId={websiteId} searchTarget={searchTarget} />
           </TabPanel>
           <TabPanel id="saved">
-            <SavedReplaysDataTable websiteId={websiteId} />
+            <SavedReplaysDataTable websiteId={websiteId} searchTarget={searchTarget} />
           </TabPanel>
         </Tabs>
       </Panel>

@@ -2,6 +2,7 @@
 import { Column, Dialog, Modal } from '@umami/react-zen';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ControlledDialog } from '@/components/common/ControlledDialog';
+import { useMessages } from '@/components/hooks';
 import { buildPath } from '@/lib/url';
 import styles from './SessionModal.module.css';
 import { SessionProfile } from './SessionProfile';
@@ -14,6 +15,7 @@ export function SessionProfileModal({
   sessionId: string;
 }) {
   const router = useRouter();
+  const { t, labels } = useMessages();
   const searchParams = useSearchParams();
 
   const closeModal = () => {
@@ -33,10 +35,8 @@ export function SessionProfileModal({
     <ControlledDialog>
       <Modal className={styles.modal} isOpen onOpenChange={handleOpenChange}>
         <Column height="100%">
-          <Dialog className="h-full rounded-lg">
-            <Column padding="10">
-              <SessionProfile websiteId={websiteId} sessionId={sessionId} onClose={closeModal} />
-            </Column>
+          <Dialog aria-label={t(labels.session)} className="h-full rounded-lg p-4 sm:p-6">
+            <SessionProfile websiteId={websiteId} sessionId={sessionId} onClose={closeModal} />
           </Dialog>
         </Column>
       </Modal>

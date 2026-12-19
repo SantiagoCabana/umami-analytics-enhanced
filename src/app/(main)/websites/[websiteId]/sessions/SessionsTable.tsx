@@ -28,6 +28,13 @@ export function SessionsTable({
           </Link>
         )}
       </DataColumn>
+      <DataColumn id="name" label={t(labels.name)} width="minmax(150px, 1fr)">
+        {(row: any) => (
+          <span className="truncate" title={row.name || undefined}>
+            {row.name || ''}
+          </span>
+        )}
+      </DataColumn>
       <DataColumn id="visits" label={t(labels.visits)} width="80px" />
       <DataColumn id="views" label={t(labels.views)} width="80px" />
       <DataColumn id="events" label={t(labels.events)} width="80px" />

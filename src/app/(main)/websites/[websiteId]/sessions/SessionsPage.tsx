@@ -13,6 +13,7 @@ const KEY_NAME = 'umami.sessions.tab';
 
 export function SessionsPage({ websiteId }) {
   const [tab, setTab] = useState(getItem(KEY_NAME) || 'activity');
+  const [searchTarget, setSearchTarget] = useState<HTMLDivElement | null>(null);
   const { t, labels } = useMessages();
 
   const handleSelect = (value: Key) => {
@@ -30,15 +31,33 @@ export function SessionsPage({ websiteId }) {
           onSelectionChange={handleSelect}
           style={{ minWidth: 0, width: '100%' }}
         >
-          <TabList>
-            <Tab id="activity">{t(labels.activity)}</Tab>
-            <Tab id="properties">{t(labels.properties)}</Tab>
-          </TabList>
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="min-w-0 flex-1 overflow-x-auto">
+              <TabList className="w-full min-w-max">
+                <Tab id="activity">{t(labels.activity)}</Tab>
+                <Tab id="properties">{t(labels.properties)}</Tab>
+              </TabList>
+            </div>
+            <div
+              ref={setSearchTarget}
+              className={
+                tab === 'properties'
+                  ? 'flex w-full min-w-0 items-center gap-4 sm:w-auto'
+                  : 'w-full max-w-xs'
+              }
+            />
+          </div>
           <TabPanel id="activity" style={{ minWidth: 0, width: '100%' }}>
-            <SessionsDataTable websiteId={websiteId} />
+            <SessionsDataTable
+              websiteId={websiteId}
+              searchTarget={tab === 'activity' ? searchTarget : null}
+            />
           </TabPanel>
           <TabPanel id="properties" style={{ minWidth: 0, width: '100%', overflow: 'hidden' }}>
-            <SessionProperties websiteId={websiteId} />
+            <SessionProperties
+              websiteId={websiteId}
+              controlsTarget={tab === 'properties' ? searchTarget : null}
+            />
           </TabPanel>
         </Tabs>
       </Panel>

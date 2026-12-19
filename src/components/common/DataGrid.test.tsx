@@ -5,6 +5,7 @@ import { render, screen } from '@/test/render';
 import { DataGrid } from './DataGrid';
 
 const query: any = { data: { data: [], count: 0 }, isLoading: false, isFetching: false };
+const DisplayMode = ({ displayMode }: { displayMode?: string }) => <div>Mode: {displayMode}</div>;
 
 test('places inline actions in the same toolbar as search', () => {
   render(
@@ -18,6 +19,38 @@ test('places inline actions in the same toolbar as search', () => {
   expect(
     screen.getByRole('searchbox').closest('[role="search"]')?.parentElement?.nextElementSibling,
   ).toBe(screen.getByRole('button', { name: 'Filtro' }));
+});
+
+test('can hide the display toggle without inheriting a stored card view', () => {
+  localStorage.setItem('umami.datagrid.displayMode', JSON.stringify('cards'));
+  const populated = { data: { data: [{ id: 'one' }], count: 1 }, isLoading: false } as any;
+  const { unmount } = render(
+    <DataGrid query={populated} allowDisplayToggle={false}>
+      <DisplayMode />
+    </DataGrid>,
+  );
+  expect(screen.getByText('Mode: table')).toBeInTheDocument();
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  unmount();
+  localStorage.removeItem('umami.datagrid.displayMode');
+});
+
+test('renders search in its target and forces a table without changing stored preference', () => {
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  localStorage.setItem('umami.datagrid.displayMode', JSON.stringify('cards'));
+  const populated = { data: { data: [{ id: 'one' }], count: 1 }, isLoading: false } as any;
+  const { unmount } = render(
+    <DataGrid query={populated} allowSearch tableOnly searchTarget={target}>
+      <DisplayMode />
+    </DataGrid>,
+  );
+  expect(target).toContainElement(screen.getByRole('searchbox'));
+  expect(screen.getByText('Mode: table')).toBeInTheDocument();
+  expect(localStorage.getItem('umami.datagrid.displayMode')).toBe(JSON.stringify('cards'));
+  unmount();
+  target.remove();
+  localStorage.removeItem('umami.datagrid.displayMode');
 });
 
 beforeEach(() => {

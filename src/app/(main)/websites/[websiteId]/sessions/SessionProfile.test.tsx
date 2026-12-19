@@ -4,6 +4,9 @@ import { SessionProfile } from './SessionProfile';
 
 const mockUseConfig = vi.fn();
 const mockUseWebsiteSessionQuery = vi.fn();
+const mockUseSessionDataQuery = vi.fn((_websiteId: string, _sessionId: string) => ({
+  data: [] as any[],
+}));
 
 vi.mock('@/components/hooks', async () => {
   const actual = await vi.importActual<typeof import('@/components/hooks')>('@/components/hooks');
@@ -17,11 +20,50 @@ vi.mock('@/components/hooks', async () => {
         activity: 'Activity',
         properties: 'Properties',
         replays: 'Replays',
+        name: 'Nombre',
+        copy: 'Copiar',
+        replaysByDay: 'Por día',
+        replaysByRecording: 'Por repetición',
       },
     }),
     useMobile: () => ({ isMobile: false }),
+    useSessionDataQuery: (...args: [string, string]) => mockUseSessionDataQuery(...args),
     useWebsiteSessionQuery: () => mockUseWebsiteSessionQuery(),
   };
+});
+
+test('shows copyable name and session ID', async () => {
+  mockUseWebsiteSessionQuery.mockReturnValue(createSessionQueryResult(false));
+  mockUseSessionDataQuery.mockReturnValue({
+    data: [
+      { dataKey: 'roles', dataType: 1, stringValue: 'Administrador' },
+      { dataKey: 'name', dataType: 1, stringValue: 'Ana Pérez' },
+    ],
+  });
+  const { user } = render(<SessionProfile websiteId="website-1" sessionId="session-1" />);
+  expect(screen.getByText('Ana Pérez')).toBeInTheDocument();
+  expect(screen.getByText('session-1')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Copiar Nombre' }));
+  expect(await navigator.clipboard.readText()).toBe('Ana Pérez');
+  await user.click(screen.getByRole('button', { name: 'Copiar ID' }));
+  expect(await navigator.clipboard.readText()).toBe('session-1');
+  expect(screen.queryByText('Administrador')).not.toBeInTheDocument();
+  expect(mockUseSessionDataQuery).toHaveBeenCalledWith('website-1', 'session-1');
+  mockUseSessionDataQuery.mockReturnValue({ data: [] });
+});
+
+test.each([
+  { properties: [] },
+  { properties: [{ dataKey: 'name', dataType: 1, stringValue: '   ' }] },
+  { properties: [{ dataKey: 'name', dataType: 2, stringValue: '42' }] },
+])('keeps the ID visible without a valid name', ({ properties }) => {
+  mockUseWebsiteSessionQuery.mockReturnValue(createSessionQueryResult(false));
+  mockUseSessionDataQuery.mockReturnValue({ data: properties });
+  render(<SessionProfile websiteId="website-1" sessionId="session-1" />);
+  expect(screen.getByText('session-1')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Copiar Nombre' })).not.toBeInTheDocument();
+  expect(screen.queryByText('42')).not.toBeInTheDocument();
+  mockUseSessionDataQuery.mockReturnValue({ data: [] });
 });
 
 vi.mock('@/components/common/Avatar', () => ({
@@ -50,8 +92,22 @@ vi.mock('./SessionInfo', () => ({
 }));
 
 vi.mock('./SessionReplaysDataTable', () => ({
-  SessionReplaysDataTable: () => <div>SessionReplaysDataTable</div>,
+  SessionReplaysDataTable: ({ byDay }: { byDay: boolean }) => (
+    <div>{byDay ? 'Vista diaria' : 'Vista individual'}</div>
+  ),
 }));
+
+test('defaults to daily replays and can switch to recordings', async () => {
+  mockUseWebsiteSessionQuery.mockReturnValue(createSessionQueryResult(false));
+  const { user } = render(<SessionProfile websiteId="website-1" sessionId="session-1" />);
+  await user.click(screen.getByRole('tab', { name: 'Replays' }));
+  const toggle = screen.getByRole('switch', { name: 'Por día' });
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByText('Vista diaria')).toBeInTheDocument();
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByText('Vista individual')).toBeInTheDocument();
+});
 
 vi.mock('./SessionStats', () => ({
   SessionStats: () => <div>SessionStats</div>,

@@ -30,7 +30,7 @@ export function SessionInfo({ data }) {
   const stitchedSessionCount = data?.stitchedSessionCount;
 
   return (
-    <Grid columns="repeat(auto-fit, minmax(200px, 1fr)" gap>
+    <Grid columns="repeat(auto-fit, minmax(min(100%, 200px), 1fr))" gap>
       <Info label={t(labels.distinctId)} icon={<KeyRound />}>
         {distinctId ? <span style={{ overflowWrap: 'anywhere' }}>{distinctId}</span> : '—'}
       </Info>

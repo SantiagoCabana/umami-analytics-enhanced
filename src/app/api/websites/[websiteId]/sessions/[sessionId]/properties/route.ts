@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import { parseRequest } from '@/lib/request';
-import { json, unauthorized } from '@/lib/response';
+import { badRequest, json, unauthorized } from '@/lib/response';
 import { canViewWebsiteSection } from '@/permissions';
 import { getSessionData } from '@/queries/sql';
 
@@ -17,6 +18,10 @@ export async function GET(
 
   if (!(await canViewWebsiteSection(auth, websiteId, 'sessions'))) {
     return unauthorized();
+  }
+
+  if (!z.string().uuid().safeParse(sessionId).success) {
+    return badRequest({ message: 'Invalid session ID' });
   }
 
   const data = await getSessionData(websiteId, sessionId);

@@ -229,6 +229,7 @@ export interface TimeSeriesValue {
 
 export interface WebsiteSession {
   id: string;
+  name?: string;
   websiteId: string;
   hostname: string;
   browser: string;
@@ -283,6 +284,7 @@ export interface EventDataPivotRow {
 export interface SessionReplaySummary {
   id: string;
   sessionId: string;
+  name?: string;
   websiteId: string;
   browser: string;
   os: string;

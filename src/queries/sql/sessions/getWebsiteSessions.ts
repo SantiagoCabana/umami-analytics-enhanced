@@ -1,5 +1,5 @@
 import clickhouse from '@/lib/clickhouse';
-import { EVENT_COLUMNS, EVENT_TYPE, FILTER_COLUMNS } from '@/lib/constants';
+import { DATA_TYPE, EVENT_COLUMNS, EVENT_TYPE, FILTER_COLUMNS } from '@/lib/constants';
 import { CLICKHOUSE, PRISMA, runQuery } from '@/lib/db';
 import prisma from '@/lib/prisma';
 import type { PageResult, QueryFilters, WebsiteSession } from '@/lib/types';
@@ -12,10 +12,35 @@ export const QUALIFIED_FILTER_COLUMNS = Object.fromEntries(
 export async function getWebsiteSessions(
   ...args: [websiteId: string, filters: QueryFilters]
 ): Promise<PageResult<WebsiteSession[]>> {
-  return runQuery({
+  const result = await runQuery({
     [PRISMA]: () => relationalQuery(...args),
     [CLICKHOUSE]: () => clickhouseQuery(...args),
   });
+  const sessionIds = result.data.map(row => row.id);
+  if (!sessionIds.length) return result;
+  const names = await runQuery({
+    [PRISMA]: () =>
+      prisma.rawQuery(
+        `select session_id as id, string_value as name from session_data
+       where website_id = {{websiteId::uuid}} and session_id = any({{sessionIds}}::uuid[])
+         and data_key = 'name' and data_type = ${DATA_TYPE.string}`,
+        { websiteId: args[0], sessionIds },
+        FUNCTION_NAME,
+      ),
+    [CLICKHOUSE]: () =>
+      clickhouse.rawQuery<{ id: string; name: string }[]>(
+        `select session_id as id, string_value as name from session_data final
+       where website_id = {websiteId:UUID} and session_id in {sessionIds:Array(UUID)}
+         and data_key = 'name' and data_type = ${DATA_TYPE.string}`,
+        { websiteId: args[0], sessionIds },
+        FUNCTION_NAME,
+      ),
+  });
+  const byId = new Map(names.map(row => [row.id, row.name?.trim()]));
+  return {
+    ...result,
+    data: result.data.map(row => ({ ...row, name: byId.get(row.id) || undefined })),
+  };
 }
 
 async function relationalQuery(websiteId: string, filters: QueryFilters) {

@@ -11,9 +11,10 @@ import { clearReplays, setReplays } from '@/store/replays';
 
 function formatDuration(ms: number) {
   const seconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
   const secs = seconds % 60;
-  return `${minutes}:${secs.toString().padStart(2, '0')}`;
+  return [hours, minutes, secs].map(value => String(value).padStart(2, '0')).join(':');
 }
 
 export function ReplaysTable({ websiteId, ...props }: DataTableProps & { websiteId: string }) {
@@ -43,6 +44,13 @@ export function ReplaysTable({ websiteId, ...props }: DataTableProps & { website
           <Link href={updateParams({ session: row.sessionId })}>
             <Avatar seed={row.sessionId} size={32} />
           </Link>
+        )}
+      </DataColumn>
+      <DataColumn id="name" label={t(labels.name)} width="minmax(150px, 1fr)">
+        {(row: any) => (
+          <span className="truncate" title={row.name || undefined}>
+            {row.name || ''}
+          </span>
         )}
       </DataColumn>
       <DataColumn id="duration" label={t(labels.duration)} width="100px">
@@ -79,7 +87,7 @@ export function ReplaysTable({ websiteId, ...props }: DataTableProps & { website
         )}
       </DataColumn>
       <DataColumn id="createdAt" label={t(labels.recorded)} width="minmax(180px, 1fr)">
-        {(row: any) => <DateDistance date={new Date(row.createdAt)} />}
+        {(row: any) => <DateDistance date={new Date(row.createdAt)} strict />}
       </DataColumn>
     </DataTable>
   );

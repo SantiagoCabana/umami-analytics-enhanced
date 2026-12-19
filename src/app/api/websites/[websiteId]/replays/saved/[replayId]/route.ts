@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { replayIdSchema } from '@/lib/replay-id';
 import { parseRequest } from '@/lib/request';
-import { json, unauthorized } from '@/lib/response';
+import { badRequest, json, notFound, unauthorized } from '@/lib/response';
 import { canUpdateWebsite, canViewAuthenticatedWebsite } from '@/permissions';
 import {
   createReplaySaved,
@@ -22,6 +23,10 @@ export async function GET(
 
   if (!(await canViewAuthenticatedWebsite(auth, websiteId))) {
     return unauthorized();
+  }
+
+  if (!z.uuid().safeParse(websiteId).success || !replayIdSchema.safeParse(replayId).success) {
+    return badRequest();
   }
 
   const isSaved = await getReplaySaved(websiteId, replayId);
@@ -50,8 +55,12 @@ export async function POST(
     return unauthorized();
   }
 
+  if (!z.uuid().safeParse(websiteId).success || !replayIdSchema.safeParse(replayId).success) {
+    return badRequest();
+  }
+
   if (body.isSaved) {
-    await createReplaySaved(websiteId, replayId, body.name ?? '');
+    if (!(await createReplaySaved(websiteId, replayId, body.name ?? ''))) return notFound();
   } else {
     await deleteReplaySaved(websiteId, replayId);
   }

@@ -1,0 +1,82 @@
+.player :global(.rr-progress.rr-progress.rr-progress) {
+  background: #818cf8;
+}
+
+.fullscreenWrapper:fullscreen {
+  background: #111827;
+  align-items: center;
+}
+
+.player :global(.rr-progress__step.rr-progress__step.rr-progress__step) {
+  background: #4338ca;
+}
+
+.player :global(.rr-controller) {
+  border-top: 1px solid #e5e7eb;
+}
+
+.player :global(.rr-controller__btns button:focus-visible) {
+  outline: 2px solid #4338ca;
+  outline-offset: 2px;
+}
+
+.player :global(.rr-progress [title^="↳ "]) {
+  width: 2px !important;
+  height: 18px !important;
+  top: 2px !important;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.extraControl {
+  display: inline-flex;
+  margin: 0 8px;
+}
+
+.compactSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #11103e;
+}
+
+.compactSwitch input {
+  appearance: none;
+  width: 2em;
+  height: 1em;
+  border-radius: 1em;
+  background: #a5b4fc;
+  cursor: pointer;
+}
+
+.compactSwitch input::after {
+  content: "";
+  display: block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px #0006;
+  transition: transform 0.15s;
+}
+
+.compactSwitch input:checked {
+  background: #4950f6;
+}
+
+.compactSwitch input:checked::after {
+  transform: translateX(1em);
+}
+
+.compactSwitch input:focus-visible {
+  outline: 2px solid #4338ca;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .compactSwitch span {
+    max-width: 5.5em;
+    line-height: 1.1;
+  }
+}

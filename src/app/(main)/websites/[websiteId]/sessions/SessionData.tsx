@@ -12,13 +12,17 @@ export function SessionData({ websiteId, sessionId }: { websiteId: string; sessi
   return (
     <LoadingPanel data={data} isLoading={isLoading} error={error}>
       {!data?.length && <Empty />}
-      <Column gap="6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data?.map(row => {
           return (
-            <Column key={row.dataKey}>
-              <Label>{row.dataKey}</Label>
-              <Row alignItems="center" gap>
-                <Text>{getDisplayValue(row)}</Text>
+            <Column key={row.dataKey} minWidth="0" gap="2">
+              <Label>
+                <span className="break-all">{row.dataKey}</span>
+              </Label>
+              <Row alignItems="center" gap style={{ minWidth: 0 }}>
+                <Text style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  {getDisplayValue(row)}
+                </Text>
                 <Badge variant="gray" dot={false}>
                   {DATA_TYPES[row.dataType]}
                 </Badge>
@@ -26,7 +30,7 @@ export function SessionData({ websiteId, sessionId }: { websiteId: string; sessi
             </Column>
           );
         })}
-      </Column>
+      </div>
     </LoadingPanel>
   );
 }

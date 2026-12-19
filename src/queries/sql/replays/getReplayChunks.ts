@@ -89,6 +89,7 @@ async function clickhouseQuery(
   visitId: string,
   { endAt, endChunkIndex }: GetReplayChunksOptions,
 ): Promise<ReplayChunk[]> {
+  if (visitId.startsWith('s:')) return [];
   const { rawQuery } = clickhouse;
   const endAtFilter = endAt
     ? `

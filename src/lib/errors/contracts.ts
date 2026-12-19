@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { replayIdSchema } from '@/lib/replay-id';
 import { type ApiHttpMethod, defineOperation } from '@/openapi/operation';
 import { apiErrorSchema, jsonResponse, okSchema } from '@/openapi/schemas';
 import { errorStatusSchema } from './schema';
@@ -64,7 +65,7 @@ export const errorResponses = {
       }),
     ),
     tags: z.record(z.string(), z.string()),
-    replayId: z.uuid().nullable(),
+    replayId: replayIdSchema.nullable(),
   }),
   values: z.array(z.object({ value: z.string(), count: z.number() })),
   ok: okSchema,

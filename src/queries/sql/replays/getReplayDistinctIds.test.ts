@@ -63,6 +63,12 @@ describe('getReplayDistinctIds', () => {
     expect(prismaRawQueryMock).not.toHaveBeenCalled();
   });
 
+  test('does not send segment identifiers to ClickHouse UUID parameters', async () => {
+    db.current = 'clickhouse';
+    expect(await getReplayDistinctIds('website-1', ['s:abc'])).toEqual({ 's:abc': [] });
+    expect(clickhouseRawQueryMock).not.toHaveBeenCalled();
+  });
+
   // website_event is sorted by time first: without a time range the lookup reads every site's
   // full history, which timed out the replay list in production.
   test('bounds the ClickHouse event lookup by the time of the replay chunks', async () => {

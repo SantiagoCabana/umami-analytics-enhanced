@@ -42,6 +42,50 @@ test('identifies data-distinct-id before the initial page view', async () => {
   });
 });
 
+test('manual tracking isolates a new context and ignores a stale response', async () => {
+  const script = document.createElement('script');
+  script.src = 'https://analytics.example.com/script.js';
+  script.dataset.websiteId = 'manual-website';
+  script.dataset.trackingMode = 'manual';
+  Object.defineProperties(document, {
+    currentScript: { configurable: true, value: script },
+    readyState: { configurable: true, value: 'complete' },
+  });
+  sessionStorage.clear();
+  let resolveFirst: (value: unknown) => void = () => {};
+  const fetchMock = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveFirst = resolve;
+        }),
+    )
+    .mockResolvedValue({ json: async () => ({ cache: 'new-cache' }) });
+  vi.stubGlobal('fetch', fetchMock);
+  await import('./index');
+  expect(fetchMock).not.toHaveBeenCalled();
+  window.umami.startTracking();
+  const oldRequest = window.umami.track('old');
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const oldContext = JSON.parse(fetchMock.mock.calls[0][1].body).payload.contextId;
+  window.umami.pauseTracking();
+  window.umami.newSession();
+  window.umami.startTracking();
+  await window.umami.track();
+  const newContext = JSON.parse(fetchMock.mock.calls[1][1].body).payload.contextId;
+  expect(newContext).not.toBe(oldContext);
+  resolveFirst({ json: async () => ({ cache: 'old-cache' }) });
+  await oldRequest;
+  expect(window.umami.getSession().cache).toBe('new-cache');
+  await window.umami.identify('user-b', { name: 'B' });
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toMatchObject({
+    type: 'identify',
+    payload: { contextId: newContext, id: 'user-b' },
+  });
+  sessionStorage.clear();
+});
+
 const loadTracker = async (framed: boolean) => {
   const script = document.createElement('script');
   script.src = 'https://analytics.example.com/script.js';

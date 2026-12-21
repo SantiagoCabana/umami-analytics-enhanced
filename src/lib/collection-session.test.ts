@@ -91,3 +91,26 @@ describe('resolveIdentifiedSession', () => {
     expect(session.sessionId).toBe(sessionId({ distinctId: 'user-1' }));
   });
 });
+
+test('isolates manual contexts and keeps an anonymous context when identified', async () => {
+  const contextId = 'a8294e1a-1336-45b1-8d6a-8f77207a94d1';
+  const anon = resolveCollectionSession({ ...base, contextId });
+  expect(anon.sessionId).not.toBe(sessionId());
+  expect(anon.sessionId).not.toBe(sessionId({ contextId: 'b8294e1a-1336-45b1-8d6a-8f77207a94d1' }));
+  const identified = await resolveIdentifiedSession({
+    ...base,
+    websiteId: base.sourceId,
+    contextId,
+    distinctId: 'user-b',
+    cache: {
+      websiteId: base.sourceId,
+      sessionId: anon.sessionId,
+      visitId: anon.visitId,
+      iat: Math.floor(Date.now() / 1000),
+      contextId,
+    },
+    claimSession: async () => true,
+  });
+  expect(identified.sessionId).toBe(anon.sessionId);
+  expect(identified.visitId).toBe(anon.visitId);
+});

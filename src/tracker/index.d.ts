@@ -1,4 +1,5 @@
 import { type ErrorCaptureOptions } from './errors';
+
 export type { ErrorCaptureOptions } from './errors';
 /** Public types for the browser tracker. */
 export type TrackedProperties = {
@@ -176,6 +177,9 @@ export type UmamiTracker = {
     cache: string | undefined;
     website: string | null;
   };
+  startTracking: () => void;
+  pauseTracking: () => void;
+  newSession: () => void;
 };
 declare global {
   interface Window {
@@ -196,6 +200,7 @@ export type UmamiConfig = {
   hostUrl?: string;
   autoTrack?: boolean;
   autoPageview?: boolean;
+  trackingMode?: 'manual';
   doNotTrack?: boolean;
   excludeSearch?: boolean;
   excludeHash?: boolean;

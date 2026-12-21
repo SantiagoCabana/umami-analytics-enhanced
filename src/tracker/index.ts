@@ -191,6 +191,9 @@ export type UmamiTracker = {
     cache: string | undefined;
     website: string | null;
   };
+  startTracking: () => void;
+  pauseTracking: () => void;
+  newSession: () => void;
 };
 
 declare global {
@@ -214,6 +217,7 @@ export type UmamiConfig = {
   hostUrl?: string;
   autoTrack?: boolean;
   autoPageview?: boolean;
+  trackingMode?: 'manual';
   doNotTrack?: boolean;
   excludeSearch?: boolean;
   excludeHash?: boolean;
@@ -313,6 +317,25 @@ type MetricEntry = PerformanceEntry & {
   const credentials = (config('fetch-credentials') || 'omit') as RequestCredentials;
   const perf = config('performance') === _true;
   const autoPageview = config('auto-pageview') !== _false;
+  const trackingMode = config('tracking-mode');
+  const manualTracking = trackingMode === 'manual';
+  const contextKey = `umami.context.${website}`;
+  let contextId: string | undefined;
+  let contextGeneration = 0;
+  let trackingPaused = trackingMode === 'manual';
+  let sendQueue: Promise<void> = Promise.resolve();
+  if (manualTracking) {
+    try {
+      contextId = window.sessionStorage.getItem(contextKey) || undefined;
+      if (!contextId) {
+        contextId = window.crypto.randomUUID();
+        window.sessionStorage.setItem(contextKey, contextId);
+      }
+    } catch {
+      // A fresh context on reload is safer than reusing an unknown user.
+      contextId = window.crypto.randomUUID();
+    }
+  }
 
   const domains = domain.split(',').map(n => n.trim());
   const host =
@@ -367,6 +390,7 @@ type MetricEntry = PerformanceEntry & {
     referrer: stripOrigin(currentRef),
     tag,
     id: identity ? identity : undefined,
+    ...(manualTracking ? { contextId } : {}),
     salt: getSalt(),
   });
 
@@ -396,7 +420,10 @@ type MetricEntry = PerformanceEntry & {
     currentUrl = normalized;
 
     if (autoPageview) {
-      setTimeout(track, delayDuration);
+      const generation = contextGeneration;
+      setTimeout(() => {
+        if (!manualTracking || generation === contextGeneration) track();
+      }, delayDuration);
     }
   };
 
@@ -481,58 +508,73 @@ type MetricEntry = PerformanceEntry & {
 
   const trackingDisabled = () =>
     disabled ||
+    trackingPaused ||
     !website ||
     localStorage?.getItem('umami.disabled') ||
     (window.name === 'umami.disabled' && top !== window) ||
     (domain && !domains.includes(hostname)) ||
     (dnt && hasDoNotTrack());
 
-  const send = async (
+  const send = (
     payload: Payload | null | undefined,
     type = 'event',
     onAsyncHook?: (hook: Promise<unknown>) => void,
   ): Promise<void> => {
-    if (trackingDisabled()) return;
+    if (trackingDisabled()) return Promise.resolve();
+    const generation = contextGeneration;
+    const run = async () => {
+      if (trackingDisabled() || generation !== contextGeneration) return;
 
-    const callback = getBeforeSend();
+      const callback = getBeforeSend();
 
-    if (typeof callback === 'function') {
-      const result = callback(type, payload as Payload);
-      // Any thenable, not only a native Promise (polyfills, other frames, promise libraries).
-      if (typeof (result as PromiseLike<unknown> | null)?.then === 'function') {
-        onAsyncHook?.(Promise.resolve(result));
+      if (typeof callback === 'function') {
+        const result = callback(type, payload as Payload);
+        // Any thenable, not only a native Promise (polyfills, other frames, promise libraries).
+        if (typeof (result as PromiseLike<unknown> | null)?.then === 'function') {
+          onAsyncHook?.(Promise.resolve(result));
+        }
+        payload = await result;
       }
-      payload = await result;
-    }
 
-    if (!payload) return;
+      if (!payload || trackingDisabled() || generation !== contextGeneration) return;
+      if (manualTracking) payload = { ...payload, contextId };
 
-    try {
-      const res = await fetch(endpoint, {
-        keepalive: true,
-        method: 'POST',
-        body: JSON.stringify({ type, payload }),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-umami-website-id': website as string,
-          'x-umami-hostname': hostname,
-          ...(typeof cache !== 'undefined' && { 'x-umami-cache': cache }),
-        },
-        credentials,
-      });
+      try {
+        const res = await fetch(endpoint, {
+          keepalive: true,
+          method: 'POST',
+          body: JSON.stringify({ type, payload }),
+          headers: {
+            'Content-Type': 'application/json',
+            'x-umami-website-id': website as string,
+            'x-umami-hostname': hostname,
+            ...(typeof cache !== 'undefined' && { 'x-umami-cache': cache }),
+          },
+          credentials,
+        });
 
-      const data = (await res.json()) as { cache?: string; disabled?: boolean } | null;
-      if (data) {
-        disabled = !!data.disabled;
-        cache = data.cache;
-      }
-    } catch {}
+        const data = (await res.json()) as { cache?: string; disabled?: boolean } | null;
+        if (data && generation === contextGeneration) {
+          disabled = !!data.disabled;
+          cache = data.cache;
+          if (manualTracking && contextId && cache) {
+            try {
+              window.sessionStorage.setItem(`${contextKey}.cache`, cache);
+            } catch {}
+          }
+        }
+      } catch {}
+    };
+    if (!manualTracking) return run();
+    const queued = sendQueue.then(run, run);
+    sendQueue = queued;
+    return queued;
   };
 
   const init = () => {
     if (!initialized) {
       initialized = true;
-      if (autoPageview) track();
+      if (autoPageview && trackingMode !== 'manual') track();
       handlePathChanges();
       handleClicks();
       if (perf) initPerformance();
@@ -772,6 +814,11 @@ type MetricEntry = PerformanceEntry & {
   let initialized = false;
   let disabled = false;
   let cache: string | undefined;
+  if (manualTracking && contextId) {
+    try {
+      cache = window.sessionStorage.getItem(`${contextKey}.cache`) || undefined;
+    } catch {}
+  }
   let identity = distinctId;
   let flushPerformance: (() => void) | undefined;
 
@@ -796,6 +843,30 @@ type MetricEntry = PerformanceEntry & {
       track,
       identify,
       getSession: () => ({ cache, website }),
+      startTracking: () => {
+        if (!manualTracking || !trackingPaused) return;
+        trackingPaused = false;
+        if (autoTrack && !initialized) {
+          currentUrl = normalize(location.href);
+          init();
+        }
+      },
+      pauseTracking: () => {
+        if (manualTracking) trackingPaused = true;
+      },
+      newSession: () => {
+        if (!manualTracking || !trackingPaused) return;
+        const nextContext = window.crypto.randomUUID();
+        contextGeneration++;
+        identity = undefined;
+        cache = undefined;
+        contextId = nextContext;
+        sendQueue = Promise.resolve();
+        try {
+          window.sessionStorage.setItem(contextKey, nextContext);
+          window.sessionStorage.removeItem(`${contextKey}.cache`);
+        } catch {}
+      },
       ...errors,
     } as UmamiTracker;
   }

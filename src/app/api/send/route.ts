@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       tag,
       timestamp,
       id,
+      contextId,
       salt,
       lcp,
       inp,
@@ -69,7 +70,11 @@ export async function POST(request: Request) {
       if (cacheHeader) {
         const result = await parseToken(cacheHeader, secret());
 
-        if (result?.type === CACHE_TOKEN_TYPE && result.websiteId === websiteId) {
+        if (
+          result?.type === CACHE_TOKEN_TYPE &&
+          result.websiteId === websiteId &&
+          result.contextId === contextId
+        ) {
           cache = result;
         }
       }
@@ -112,6 +117,7 @@ export async function POST(request: Request) {
       ip,
       userAgent,
       distinctId,
+      contextId,
       salt,
       createdAt,
       cache,
@@ -318,7 +324,7 @@ export async function POST(request: Request) {
     }
 
     const token = createToken(
-      { websiteId, sessionId, visitId, iat, sessionLinkId, type: CACHE_TOKEN_TYPE },
+      { websiteId, sessionId, visitId, iat, sessionLinkId, contextId, type: CACHE_TOKEN_TYPE },
       secret(),
     );
 

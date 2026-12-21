@@ -104,7 +104,13 @@ function makeComputedSessionId(
   const createdAt = new Date(timestamp * 1000);
   const sessionSalt = getSalt(process.env.SALT_ROTATION, createdAt);
 
-  return uuid(sourceId, defaultClientInfo.ip, defaultClientInfo.userAgent, sessionSalt, distinctId ?? '');
+  return uuid(
+    sourceId,
+    defaultClientInfo.ip,
+    defaultClientInfo.userAgent,
+    sessionSalt,
+    distinctId ?? '',
+  );
 }
 
 beforeEach(() => {
@@ -125,6 +131,36 @@ beforeEach(() => {
   saveSessionDataMock.mockResolvedValue(undefined as any);
   saveSessionLinkMock.mockResolvedValue(undefined as any);
   updateSessionMock.mockResolvedValue(undefined as any);
+});
+
+test('manual context keeps the anonymous visit when B identifies and rejects a previous context token', async () => {
+  const contextA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const contextB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const event = { website: WEBSITE_ID, url: '/', hostname: 'example.com' };
+  const first = await callPOST({
+    type: 'identify',
+    payload: { ...event, contextId: contextA, id: 'user-a' },
+  });
+  const old = await first.json();
+  const anonymous = await callPOST(
+    { type: 'event', payload: { ...event, contextId: contextB } },
+    { headers: { 'x-umami-cache': old.cache } },
+  );
+  const fresh = await anonymous.json();
+  expect(fresh.sessionId).not.toBe(old.sessionId);
+  const identify = await callPOST(
+    {
+      type: 'identify',
+      payload: { ...event, contextId: contextB, id: 'user-b', data: { name: 'B' } },
+    },
+    { headers: { 'x-umami-cache': fresh.cache } },
+  );
+  const identified = await identify.json();
+  expect(identified.sessionId).toBe(fresh.sessionId);
+  expect(identified.visitId).toBe(fresh.visitId);
+  expect(saveSessionDataMock).toHaveBeenCalledWith(
+    expect.objectContaining({ sessionId: fresh.sessionId, distinctId: 'user-b' }),
+  );
 });
 
 describe('parseRequest error handling', () => {

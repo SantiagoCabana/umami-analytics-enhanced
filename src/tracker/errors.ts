@@ -14,6 +14,7 @@ interface CollectorOptions {
   context: () => {
     website: string | null;
     id?: string;
+    contextId?: string;
     salt?: string;
     url: string;
     screen: string;
@@ -74,7 +75,8 @@ export function createErrorCollector(options: CollectorOptions) {
               if (
                 result.cache &&
                 options.cache() === item.cache &&
-                options.context().id === item.payload.id
+                options.context().id === item.payload.id &&
+                options.context().contextId === item.payload.contextId
               ) {
                 options.updateCache(result.cache);
               }
@@ -144,6 +146,7 @@ export function createErrorCollector(options: CollectorOptions) {
         handled,
         url: errorPagePath(context.url),
         id: context.id,
+        contextId: context.contextId,
         salt: context.salt,
         screen: context.screen,
         language: context.language,
@@ -162,7 +165,8 @@ export function createErrorCollector(options: CollectorOptions) {
         preparing = false;
       }
       const filtered = await pending;
-      if (!filtered || options.disabled()) return;
+      if (!filtered || options.disabled() || options.context().contextId !== context.contextId)
+        return;
       queue.push({
         payload: {
           ...filtered,

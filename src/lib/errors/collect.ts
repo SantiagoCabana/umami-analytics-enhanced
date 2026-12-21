@@ -58,6 +58,7 @@ export async function collectError(request: Request, payload: ErrorPayload) {
       if (
         token?.type !== CACHE_TOKEN_TYPE ||
         token.websiteId !== payload.website ||
+        token.contextId !== payload.contextId ||
         !token.sessionId ||
         !token.visitId
       ) {
@@ -85,6 +86,7 @@ export async function collectError(request: Request, payload: ErrorPayload) {
       ip: info.ip,
       userAgent: info.userAgent,
       distinctId: payload.id,
+      contextId: payload.contextId,
       salt: payload.salt,
       createdAt: new Date(payload.timestamp),
       cache,
@@ -111,6 +113,7 @@ export async function collectError(request: Request, payload: ErrorPayload) {
         visitId: session.visitId,
         iat: session.iat,
         sessionLinkId: cache?.sessionLinkId,
+        contextId: payload.contextId,
         type: CACHE_TOKEN_TYPE,
       },
       secret(),

@@ -7,6 +7,7 @@ export interface CollectionCache {
   visitId: string;
   iat: number;
   sessionLinkId?: string;
+  contextId?: string;
 }
 
 type ResolveCollectionSessionArgs = Parameters<typeof resolveCollectionSession>[0];
@@ -89,6 +90,7 @@ export function resolveCollectionSession({
   userAgent,
   distinctId,
   salt,
+  contextId,
   createdAt,
   cache,
   historical = false,
@@ -98,6 +100,7 @@ export function resolveCollectionSession({
   userAgent: string;
   distinctId?: string;
   salt?: string;
+  contextId?: string;
   createdAt: Date;
   cache?: CollectionCache | null;
   historical?: boolean;
@@ -108,7 +111,9 @@ export function resolveCollectionSession({
   // it can only split sessions further. Ignored unless ENABLE_CLIENT_SALT is set.
   const sessionSalt = process.env.ENABLE_CLIENT_SALT && salt ? hash(baseSalt, salt) : baseSalt;
   const visitSalt = hash(startOfHour(createdAt).toUTCString());
-  const sessionId = uuid(sourceId, ip, userAgent, sessionSalt, distinctId ?? '');
+  const sessionId = contextId
+    ? uuid(sourceId, ip, userAgent, sessionSalt, distinctId ?? '', contextId)
+    : uuid(sourceId, ip, userAgent, sessionSalt, distinctId ?? '');
   const sessionDrift = !!cache?.sessionId && cache.sessionId !== sessionId;
   let visitId = cache?.visitId || uuid(sessionId, visitSalt);
   let iat = cache?.iat || now;

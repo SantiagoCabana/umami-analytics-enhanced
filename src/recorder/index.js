@@ -1,5 +1,7 @@
 import { addCustomEvent, record } from 'rrweb';
 import { createActivityCapture } from './activity-capture';
+import { createFrameChannel } from './frame-channel';
+import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
 
 (window => {
   const { document } = window;
@@ -22,6 +24,9 @@ import { createActivityCapture } from './activity-capture';
 
   const website = config('website-id');
   const hostUrl = config('host-url');
+  const frameOrigins = parseFrameOrigins(config('frame-origins'));
+  const childFrame = config('frame-mode') === 'child';
+  const frameEnabled = frameOrigins.length > 0 && (childFrame || window.parent === window);
 
   if (!website) return;
 
@@ -46,6 +51,16 @@ import { createActivityCapture } from './activity-capture';
   };
   const HEATMAP_FLUSH_EVENT_COUNT = 20;
   const HEATMAP_FLUSH_INTERVAL = 5000;
+  const slimDOMOptions = {
+    script: true,
+    comment: true,
+    headMetaDescKeywords: true,
+    headMetaSocial: true,
+    headMetaRobots: true,
+    headMetaHttpEquiv: true,
+    headMetaAuthorship: true,
+    headMetaVerification: true,
+  };
 
   let replayEnabled = false;
   let heatmapEnabled = false;
@@ -75,14 +90,40 @@ import { createActivityCapture } from './activity-capture';
   let waitingForSession = false;
   let captureCleanup = () => {};
   let heatmapCleanup = () => {};
+  const framePeers = new Map();
+
+  const sendFrames = action => {
+    for (const { channel, origin } of framePeers.values()) channel.send(action, origin);
+  };
+
+  const announceChild = () => {
+    if (requested && ready && frameEnabled && childFrame && window.parent !== window) {
+      try {
+        const origin = new URL(document.referrer).origin;
+        if (allowsFrameOrigin(frameOrigins, origin)) {
+          window.parent.postMessage({ type: 'umami:recorder-frame', action: 'ready' }, origin);
+        }
+      } catch {}
+    }
+  };
 
   const start = () => {
     requested = true;
+    if (childFrame) {
+      announceChild();
+      return;
+    }
     if (ready) waitForSession();
   };
 
   const stop = () => {
     requested = false;
+    if (childFrame) {
+      if (replayStopFn) replayStopFn();
+      replayStopFn = null;
+      replayStopped = true;
+      return;
+    }
     if (sessionTimer) clearTimeout(sessionTimer);
     sessionTimer = null;
     waitingForSession = false;
@@ -350,6 +391,7 @@ import { createActivityCapture } from './activity-capture';
     if (replayStopped) return;
 
     replayStopped = true;
+    if (frameEnabled && !childFrame) sendFrames('stop');
 
     if (replayFlushTimer) clearInterval(replayFlushTimer);
     if (replayStopFn) {
@@ -498,6 +540,7 @@ import { createActivityCapture } from './activity-capture';
         if (isReplayFullSnapshot(event)) {
           flushReplay();
           sendReplayEvents([event], getReplayChunkIndex());
+          if (frameEnabled) sendFrames('snapshot');
           return;
         }
 
@@ -530,18 +573,9 @@ import { createActivityCapture } from './activity-capture';
       },
       ...getMaskConfig(maskLevel),
       inlineStylesheet: true,
-      slimDOMOptions: {
-        script: true,
-        comment: true,
-        headMetaDescKeywords: true,
-        headMetaSocial: true,
-        headMetaRobots: true,
-        headMetaHttpEquiv: true,
-        headMetaAuthorship: true,
-        headMetaVerification: true,
-      },
+      slimDOMOptions,
       recordCanvas: false,
-      recordCrossOriginIframes: false,
+      recordCrossOriginIframes: frameEnabled,
       checkoutEveryNms: 30000,
       ...(blockSelector && { blockSelector }),
     });
@@ -550,6 +584,7 @@ import { createActivityCapture } from './activity-capture';
       replayStopFn();
       replayStopFn = null;
     }
+    if (frameEnabled && !replayStopped) sendFrames('start');
   };
 
   const beginHeatmapCapture = () => {
@@ -837,12 +872,124 @@ import { createActivityCapture } from './activity-capture';
       return;
     }
 
+    if (childFrame) {
+      if (!frameEnabled || window.parent === window || !replayEnabled) return;
+      let parentOrigin = null;
+      const frameChannel = createFrameChannel({
+        window,
+        peer: window.parent,
+        allowedOrigins: frameOrigins,
+        onMessage(action, origin) {
+          parentOrigin = origin;
+          if (action === 'start' && requested && !replayStopFn) {
+            replayStopped = false;
+            replayStopFn = record({
+              emit(event, isCheckout) {
+                if (requested && !replayStopped && parentOrigin) {
+                  window.parent.postMessage(
+                    { type: 'rrweb', event, origin: window.location.origin, isCheckout },
+                    parentOrigin,
+                  );
+                }
+              },
+              ...getMaskConfig(maskLevel),
+              ...(blockSelector && { blockSelector }),
+              recordCrossOriginIframes: false,
+              recordCanvas: false,
+              inlineStylesheet: true,
+              slimDOMOptions,
+            });
+          } else if (action === 'stop') {
+            if (replayStopFn) replayStopFn();
+            replayStopFn = null;
+            replayStopped = true;
+          } else if (action === 'snapshot' && requested && replayStopFn) {
+            record.takeFullSnapshot();
+          }
+        },
+      });
+      frameChannel.start();
+      for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+        document.addEventListener(
+          type,
+          event => {
+            if (
+              !requested ||
+              !parentOrigin ||
+              !event.isTrusted ||
+              document.visibilityState === 'hidden'
+            )
+              return;
+            if (type === 'pointermove' && event.movementX === 0 && event.movementY === 0) return;
+            frameChannel.send('activity', parentOrigin);
+          },
+          { capture: true, passive: true },
+        );
+      }
+      ready = true;
+      announceChild();
+      setInterval(announceChild, 2000);
+      return;
+    }
+
     if (!replayEnabled && !heatmapEnabled) {
       return;
     }
 
     const onReady = () => {
       ready = true;
+      if (frameEnabled && replayEnabled) {
+        window.addEventListener(
+          'message',
+          event => {
+            if (event.data?.type === 'rrweb') {
+              const peer = framePeers.get(event.source);
+              if (!peer || peer.origin !== event.origin || replayStopped || !replayStopFn) {
+                event.stopImmediatePropagation();
+              }
+              return;
+            }
+            if (
+              event.data?.type !== 'umami:recorder-frame' ||
+              event.data.action !== 'ready' ||
+              !allowsFrameOrigin(frameOrigins, event.origin)
+            )
+              return;
+            const iframe = [...document.querySelectorAll('iframe')].find(
+              el => el.contentWindow === event.source,
+            );
+            if (!iframe) return;
+            const previous = framePeers.get(event.source);
+            if (previous && previous.origin !== event.origin) {
+              previous.channel.stop();
+              framePeers.delete(event.source);
+            }
+            if (!framePeers.has(event.source)) {
+              const channel = createFrameChannel({
+                window,
+                peer: event.source,
+                allowedOrigins: frameOrigins,
+                onMessage(action, origin) {
+                  if (
+                    action === 'activity' &&
+                    framePeers.get(event.source)?.origin === origin &&
+                    requested &&
+                    capturing &&
+                    !pausedOnPagehide
+                  ) {
+                    activityCapture?.activity();
+                  }
+                },
+              });
+              channel.start();
+              framePeers.set(event.source, { channel, origin: event.origin });
+            }
+            if (replayStopFn && !replayStopped)
+              framePeers.get(event.source).channel.send('start', event.origin);
+          },
+          true,
+        );
+      }
       if (requested) waitForSession();
     };
     if (document.readyState === 'complete') {

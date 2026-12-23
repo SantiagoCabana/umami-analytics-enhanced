@@ -26,7 +26,10 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
   const hostUrl = config('host-url');
   const frameOrigins = parseFrameOrigins(config('frame-origins'));
   const childFrame = config('frame-mode') === 'child';
-  const frameEnabled = frameOrigins.length > 0 && (childFrame || window.parent === window);
+  const dynamicFrames =
+    config('frame-dynamic') === 'true' && !childFrame && window.parent === window;
+  const frameEnabled =
+    (frameOrigins.length > 0 || dynamicFrames) && (childFrame || window.parent === window);
 
   if (!website) return;
 
@@ -91,6 +94,31 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
   let captureCleanup = () => {};
   let heatmapCleanup = () => {};
   const framePeers = new Map();
+  const authorizedFrames = new Map();
+
+  const authorizeFrame = (iframe, origin) => {
+    if (
+      !dynamicFrames ||
+      !(iframe instanceof HTMLIFrameElement) ||
+      !iframe.isConnected ||
+      !iframe.contentWindow ||
+      !parseFrameOrigins(origin).includes(origin)
+    )
+      return () => {};
+    const peer = iframe.contentWindow;
+    authorizedFrames.set(peer, { iframe, origin });
+    return () => {
+      const authorization = authorizedFrames.get(peer);
+      if (authorization?.iframe !== iframe || authorization.origin !== origin) return;
+      authorizedFrames.delete(peer);
+      const existing = framePeers.get(peer);
+      if (existing) {
+        existing.channel.send('stop', existing.origin);
+        existing.channel.stop();
+        framePeers.delete(peer);
+      }
+    };
+  };
 
   const sendFrames = action => {
     for (const { channel, origin } of framePeers.values()) channel.send(action, origin);
@@ -137,7 +165,7 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
     heatmapCleanup = () => {};
   };
 
-  window.umamiRecorder = { start, stop };
+  window.umamiRecorder = { start, stop, authorizeFrame };
 
   const getSessionCache = () => window.umami?.getSession?.()?.cache;
 
@@ -892,8 +920,16 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
                   );
                 }
               },
-              ...getMaskConfig(maskLevel),
-              ...(blockSelector && { blockSelector }),
+              ...getMaskConfig(config('frame-private') === 'true' ? 'strict' : maskLevel),
+              ...((blockSelector || config('frame-private') === 'true') && {
+                blockSelector: [
+                  blockSelector,
+                  config('frame-private') === 'true' &&
+                    'img,iframe,[title],[aria-label],a[href],[data-rr-private]',
+                ]
+                  .filter(Boolean)
+                  .join(','),
+              }),
               recordCrossOriginIframes: false,
               recordCanvas: false,
               inlineStylesheet: true,
@@ -944,7 +980,18 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
           event => {
             if (event.data?.type === 'rrweb') {
               const peer = framePeers.get(event.source);
-              if (!peer || peer.origin !== event.origin || replayStopped || !replayStopFn) {
+              const authorization = authorizedFrames.get(event.source);
+              if (
+                !peer ||
+                peer.origin !== event.origin ||
+                (peer.dynamic &&
+                  (!authorization ||
+                    !authorization.iframe.isConnected ||
+                    authorization.iframe.contentWindow !== event.source ||
+                    authorization.origin !== event.origin)) ||
+                replayStopped ||
+                !replayStopFn
+              ) {
                 event.stopImmediatePropagation();
               }
               return;
@@ -952,7 +999,11 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
             if (
               event.data?.type !== 'umami:recorder-frame' ||
               event.data.action !== 'ready' ||
-              !allowsFrameOrigin(frameOrigins, event.origin)
+              !(
+                allowsFrameOrigin(frameOrigins, event.origin) ||
+                (authorizedFrames.get(event.source)?.origin === event.origin &&
+                  authorizedFrames.get(event.source)?.iframe.isConnected)
+              )
             )
               return;
             const iframe = [...document.querySelectorAll('iframe')].find(
@@ -968,7 +1019,7 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
               const channel = createFrameChannel({
                 window,
                 peer: event.source,
-                allowedOrigins: frameOrigins,
+                allowedOrigins: [event.origin],
                 onMessage(action, origin) {
                   if (
                     action === 'activity' &&
@@ -982,7 +1033,11 @@ import { allowsFrameOrigin, parseFrameOrigins } from './frame-peer';
                 },
               });
               channel.start();
-              framePeers.set(event.source, { channel, origin: event.origin });
+              framePeers.set(event.source, {
+                channel,
+                origin: event.origin,
+                dynamic: !allowsFrameOrigin(frameOrigins, event.origin),
+              });
             }
             if (replayStopFn && !replayStopped)
               framePeers.get(event.source).channel.send('start', event.origin);

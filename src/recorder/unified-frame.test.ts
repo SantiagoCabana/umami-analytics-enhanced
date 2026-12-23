@@ -116,6 +116,45 @@ test('without frame origins the legacy recorder does not enable cross-origin cap
   expect(record.mock.calls[0][0].recordCrossOriginIframes).toBe(false);
 });
 
+test('dynamic authorization is limited to the registered iframe and is revoked on cleanup', async () => {
+  delete (window as any).umamiConfig.frameOrigins;
+  (window as any).umamiConfig.frameDynamic = true;
+  const frame = document.createElement('iframe');
+  const other = document.createElement('iframe');
+  document.body.append(frame, other);
+  const peer = frame.contentWindow!;
+  const send = vi.spyOn(peer, 'postMessage').mockImplementation(() => {});
+  await import('./index.js');
+  await vi.advanceTimersByTimeAsync(0);
+  const message = (source: Window, origin: string) =>
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source,
+        origin,
+        data: { type: 'umami:recorder-frame', action: 'ready' },
+      }),
+    );
+  message(peer, 'https://app.example.test');
+  expect(send).not.toHaveBeenCalled();
+  const release = (window as any).umamiRecorder.authorizeFrame(frame, 'https://app.example.test');
+  message(other.contentWindow!, 'https://app.example.test');
+  message(peer, 'https://evil.test');
+  expect(send).not.toHaveBeenCalled();
+  message(peer, 'https://app.example.test');
+  expect(send).toHaveBeenCalledWith(
+    { type: 'umami:recorder-frame', action: 'start' },
+    'https://app.example.test',
+  );
+  release();
+  expect(send).toHaveBeenLastCalledWith(
+    { type: 'umami:recorder-frame', action: 'stop' },
+    'https://app.example.test',
+  );
+  send.mockClear();
+  message(peer, 'https://app.example.test');
+  expect(send).not.toHaveBeenCalled();
+});
+
 test('child waits for consent and an authorized parent, never posts replay independently', async () => {
   const parent = { postMessage: vi.fn() };
   Object.defineProperty(window, 'parent', { configurable: true, value: parent });

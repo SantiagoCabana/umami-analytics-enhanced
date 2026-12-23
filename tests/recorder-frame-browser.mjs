@@ -19,7 +19,7 @@ const attrs = values =>
     })
     .join(' ');
 
-async function scenario(parentAttrs = {}, childAttrs = {}, manual = false) {
+async function scenario(parentAttrs = {}, childAttrs = {}, manual = false, dynamic = false) {
   const { outputFiles } = await build({
     entryPoints: ['src/recorder/index.js'],
     bundle: true,
@@ -77,7 +77,7 @@ async function scenario(parentAttrs = {}, childAttrs = {}, manual = false) {
     if (url.pathname !== '/') return route.abort();
     const child = url.origin === childOrigin;
     const body = child
-      ? `<p>${childText}</p><input value="${secret}"><div id="change"></div>${tag(childAttrs)}`
+      ? `<p id="synthetic-child-marker">${childText}</p><input value="${secret}"><div id="change"></div>${tag(childAttrs)}`
       : `<p>SYNTHETIC_PARENT_CONTENT_7341</p><input value="${secret}"><iframe src="${childOrigin}/"></iframe>${tag({ ...(manual ? { 'data-recording-mode': 'manual' } : {}), ...parentAttrs })}`;
     return route.fulfill({
       contentType: 'text/html',
@@ -89,6 +89,11 @@ async function scenario(parentAttrs = {}, childAttrs = {}, manual = false) {
     const child = page.frame({ url: `${childOrigin}/` });
     assert.ok(child, 'child frame loaded');
     await page.waitForFunction(() => window.umamiRecorder);
+    if (dynamic)
+      await page.evaluate(
+        origin => window.umamiRecorder.authorizeFrame(document.querySelector('iframe'), origin),
+        childOrigin,
+      );
     if (manual) await page.evaluate(() => window.umamiRecorder.start());
     await page.waitForTimeout(1000);
     await child.locator('#change').evaluate((element, text) => {
@@ -121,6 +126,30 @@ test('normal mode records the parent without importing cross-origin iframe conte
   assert.ok(replay.includes('SYNTHETIC_PARENT_CONTENT_7341'));
   assert.ok(!replay.includes(childText), 'cross-origin content is not recorded by default');
   assert.ok(!replay.includes(secret), 'input value is masked');
+  assert.deepEqual(errors, []);
+});
+
+test('dynamic frame authorization joins the private child to the parent replay', async () => {
+  const { parentEvents, requests, errors } = await scenario(
+    { 'data-frame-dynamic': 'true' },
+    {
+      'data-frame-origins': parentOrigin,
+      'data-frame-mode': 'child',
+      'data-frame-private': 'true',
+    },
+    true,
+    true,
+  );
+  const replay = JSON.stringify(parentEvents);
+  assert.ok(replay.includes('SYNTHETIC_PARENT_CONTENT_7341'));
+  assert.ok(replay.includes('synthetic-child-marker'), 'child snapshot reached parent');
+  assert.ok(!replay.includes(childText), 'child text is masked');
+  assert.ok(!replay.includes(mutation), 'child mutations are masked');
+  assert.ok(!replay.includes(secret), 'inputs are masked');
+  assert.equal(
+    requests.filter(r => r.frame.startsWith(childOrigin) && r.body.type === 'record').length,
+    0,
+  );
   assert.deepEqual(errors, []);
 });
 

@@ -117,96 +117,107 @@ export function ReplayPlayback({
   };
 
   return (
-    <LoadingPanel
-      data={replay}
-      isLoading={isLoading}
-      error={error}
-      loadingIcon="spinner"
-      style={{ minHeight: '400px' }}
-    >
-      {replay && (
-        <Column gap="6" width="100%" minWidth="0">
-          {session && (
-            <Row
-              justifyContent="space-between"
-              alignItems="flex-start"
-              gap="3"
-              style={{ flexWrap: isMobile ? 'wrap' : 'nowrap' }}
-            >
-              <Row alignItems="center" gap="4" minWidth="0" style={{ flex: '1 1 240px' }}>
-                <Avatar seed={replay.sessionId} size={48} />
-                <Column minWidth="0">
-                  <Text weight="bold">{t(labels.replay)}</Text>
-                  <Text color="muted">
-                    {replay.eventCount} {t(labels.actions).toLowerCase()}
-                  </Text>
-                </Column>
-              </Row>
-              <Row gap="2" style={{ flex: '0 0 auto' }}>
-                <Button
-                  aria-label={`${t(labels.previous)} ${t(labels.replay).toLowerCase()}`}
-                  variant="quiet"
-                  isDisabled={!prevReplay}
-                  onPress={() => prevReplay && navigateToReplay(getReplayId(prevReplay))}
-                >
-                  <Icon>
-                    <ChevronLeft />
-                  </Icon>
-                </Button>
-                <Button
-                  aria-label={`${t(labels.continue)} ${t(labels.replay).toLowerCase()}`}
-                  variant="quiet"
-                  isDisabled={!nextReplay}
-                  onPress={() => nextReplay && navigateToReplay(getReplayId(nextReplay))}
-                >
-                  <Icon>
-                    <ChevronRight />
-                  </Icon>
-                </Button>
-                {saved ? (
-                  <Button onPress={handleUnsave} variant="quiet">
+    <>
+      {onClose && (!replay || !session) && (
+        <div className="absolute right-4 top-4">
+          <Button onPress={onClose} variant="quiet" aria-label={t(labels.close)}>
+            <Icon>
+              <X />
+            </Icon>
+          </Button>
+        </div>
+      )}
+      <LoadingPanel
+        data={replay}
+        isLoading={isLoading}
+        error={error}
+        loadingIcon="spinner"
+        style={{ minHeight: '400px' }}
+      >
+        {replay && (
+          <Column gap="6" width="100%" minWidth="0">
+            {session && (
+              <Row
+                justifyContent="space-between"
+                alignItems="flex-start"
+                gap="3"
+                style={{ flexWrap: isMobile ? 'wrap' : 'nowrap' }}
+              >
+                <Row alignItems="center" gap="4" minWidth="0" style={{ flex: '1 1 240px' }}>
+                  <Avatar seed={replay.sessionId} size={48} />
+                  <Column minWidth="0">
+                    <Text weight="bold">{t(labels.replay)}</Text>
+                    <Text color="muted">
+                      {replay.eventCount} {t(labels.actions).toLowerCase()}
+                    </Text>
+                  </Column>
+                </Row>
+                <Row gap="2" style={{ flex: '0 0 auto' }}>
+                  <Button
+                    aria-label={`${t(labels.previous)} ${t(labels.replay).toLowerCase()}`}
+                    variant="quiet"
+                    isDisabled={!prevReplay}
+                    onPress={() => prevReplay && navigateToReplay(getReplayId(prevReplay))}
+                  >
                     <Icon>
-                      <Bookmark fill="currentColor" />
+                      <ChevronLeft />
                     </Icon>
                   </Button>
-                ) : (
-                  <DialogTrigger>
-                    <Button variant="quiet">
+                  <Button
+                    aria-label={`${t(labels.continue)} ${t(labels.replay).toLowerCase()}`}
+                    variant="quiet"
+                    isDisabled={!nextReplay}
+                    onPress={() => nextReplay && navigateToReplay(getReplayId(nextReplay))}
+                  >
+                    <Icon>
+                      <ChevronRight />
+                    </Icon>
+                  </Button>
+                  {saved ? (
+                    <Button onPress={handleUnsave} variant="quiet">
                       <Icon>
-                        <Bookmark fill="none" />
+                        <Bookmark fill="currentColor" />
                       </Icon>
                     </Button>
-                    <Popover side="bottom" align="end">
-                      <Dialog title={t(labels.saveReplay)} style={{ width: '300px' }}>
-                        {({ close }) => (
-                          <ReplaySaveForm
-                            websiteId={websiteId}
-                            replayId={replayId}
-                            onSave={() => {
-                              setSavedState({ replayId, isSaved: true });
-                              touch('replays');
-                            }}
-                            onClose={close}
-                          />
-                        )}
-                      </Dialog>
-                    </Popover>
-                  </DialogTrigger>
-                )}
-                {onClose && (
-                  <Button onPress={onClose} variant="quiet">
-                    <Icon>
-                      <X />
-                    </Icon>
-                  </Button>
-                )}
+                  ) : (
+                    <DialogTrigger>
+                      <Button variant="quiet">
+                        <Icon>
+                          <Bookmark fill="none" />
+                        </Icon>
+                      </Button>
+                      <Popover side="bottom" align="end">
+                        <Dialog title={t(labels.saveReplay)} style={{ width: '300px' }}>
+                          {({ close }) => (
+                            <ReplaySaveForm
+                              websiteId={websiteId}
+                              replayId={replayId}
+                              onSave={() => {
+                                setSavedState({ replayId, isSaved: true });
+                                touch('replays');
+                              }}
+                              onClose={close}
+                            />
+                          )}
+                        </Dialog>
+                      </Popover>
+                    </DialogTrigger>
+                  )}
+                  {onClose && (
+                    <Button onPress={onClose} variant="quiet" aria-label={t(labels.close)}>
+                      <Icon>
+                        <X />
+                      </Icon>
+                    </Button>
+                  )}
+                </Row>
               </Row>
-            </Row>
-          )}
-          <ReplayPlayer events={replay.events} fixedAspect={fixedAspect} />
-          {showSessionInfo && session && <SessionInfo data={session} />}
-        </Column>
-      )}
-    </LoadingPanel>
+            )}
+            <ReplayPlayer events={replay.events} fixedAspect={fixedAspect} />
+            {showSessionInfo && session && <SessionInfo data={session} />}
+          </Column>
+        )}
+      </LoadingPanel>
+    </>
   );
 }

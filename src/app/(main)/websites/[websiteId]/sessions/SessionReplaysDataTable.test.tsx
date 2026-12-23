@@ -44,11 +44,15 @@ vi.mock('@/components/common/DataGrid', () => ({
   DataGrid: ({ query, children }) => children(query.data),
 }));
 vi.mock('./SessionReplaysTable', () => ({
-  SessionReplaysTable: ({ data }) => <div>{data.map(row => row.id).join(',')}</div>,
+  SessionReplaysTable: ({ data, onPlay }) => (
+    <div>{data.map(row => row.id).join(',')}<button onClick={() => onPlay(data[0].id)}>Open individual</button></div>
+  ),
   formatDuration: () => '00:00:00',
 }));
 vi.mock('../replays/[replayId]/ReplayPlayback', () => ({
-  ReplayPlayback: ({ replayId }) => <div>Playing {replayId}</div>,
+  ReplayPlayback: ({ replayId, onClose }) => (
+    <div>Playing {replayId}<button onClick={onClose}>Close player</button></div>
+  ),
 }));
 vi.mock('../replays/[replayId]/ReplayPlayer', () => ({
   ReplayPlayer: () => <div>Day player</div>,
@@ -85,5 +89,14 @@ test('groups recordings by date and plays each day chronologically', () => {
   expect(screen.getByText('Day player')).toBeInTheDocument();
   expect(screen.queryByText('Playing earlier')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('individual replay closes through the player without a visible duplicate title', () => {
+  render(<SessionReplaysDataTable websiteId="site" sessionId="session" byDay={false} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open individual' }));
+  expect(screen.getByRole('dialog', { name: 'Replay' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Replay' })).toHaveClass('sr-only');
+  fireEvent.click(screen.getByRole('button', { name: 'Close player' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

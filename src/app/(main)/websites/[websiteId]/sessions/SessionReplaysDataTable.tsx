@@ -12,7 +12,7 @@ import { ReplayPlayer } from '../replays/[replayId]/ReplayPlayer';
 import { joinDayReplays } from './joinDayReplays';
 import { formatDuration, SessionReplaysTable } from './SessionReplaysTable';
 
-function InlinePlayer({ websiteId, replayId }: { websiteId: string; replayId: string }) {
+function InlinePlayer({ websiteId, replayId, onClose }: { websiteId: string; replayId: string; onClose: () => void }) {
   return (
     <div
       style={{
@@ -27,6 +27,7 @@ function InlinePlayer({ websiteId, replayId }: { websiteId: string; replayId: st
         replayId={replayId}
         showSessionInfo={false}
         fixedAspect
+        onClose={onClose}
       />
     </div>
   );
@@ -96,10 +97,11 @@ export function SessionReplaysDataTable({
             title={
               daySelection
                 ? `${t(labels.replay)} · ${daySelection.day.split('-').reverse().join('-')}`
-                : t(labels.replay)
+                : undefined
             }
+            aria-label={daySelection ? undefined : t(labels.replay)}
           >
-            <div className="absolute right-4 top-4">
+            {daySelection && <div className="absolute right-4 top-4">
               <Button
                 variant="quiet"
                 aria-label={t(labels.close)}
@@ -110,8 +112,8 @@ export function SessionReplaysDataTable({
               >
                 <X />
               </Button>
-            </div>
-            {selectedId && <InlinePlayer websiteId={websiteId} replayId={selectedId} />}
+            </div>}
+            {selectedId && <InlinePlayer websiteId={websiteId} replayId={selectedId} onClose={() => setSelectedId(undefined)} />}
             {daySelection && (
               <div className="py-3">
                 <LoadingPanel
